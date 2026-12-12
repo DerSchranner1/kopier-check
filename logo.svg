@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Kopier-Check">
+  <title>Kopier-Check</title>
+  <rect width="512" height="512" rx="112" fill="#E8B64A"/>
+  <rect x="196" y="104" width="196" height="236" rx="28" fill="none" stroke="#2B2A28" stroke-width="24"/>
+  <rect x="120" y="172" width="208" height="248" rx="30" fill="#2B2A28"/>
+  <path d="M170 298 L208 336 L280 258" fill="none" stroke="#FAF7F2" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

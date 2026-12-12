@@ -1,4 +1,10 @@
+<div align="center">
+
+<img src="logo.svg" width="112" height="112" alt="Logo Kopier-Check">
+
 # Kopier-Check
+
+</div>
 
 Kleiner Notizzettel für Windows, der aufleuchtet, wenn kopiert wurde – damit man sieht,
 ob **Strg+C wirklich angekommen ist** oder ob man danebengegriffen hat, die Tastatur
