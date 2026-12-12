@@ -24,14 +24,24 @@ nicht signiert ist → *Weitere Informationen* → *Trotzdem ausführen*.
 | 🟣 Lila | Knapp daneben | Strg zu früh losgelassen, oder nur Strg getippt |
 | *nichts* | Kein Aufleuchten | Der Tastendruck kam **nie an** → Finger/Tastatur |
 
-Unten zählt eine Zeile mit, oben drüber steht ein kleines Protokoll mit Uhrzeit, Programm und Art
-des Inhalts (Text / Bild / Dateien). Mit „Textvorschau“ siehst du zusätzlich die ersten 40 Zeichen.
+### Aufbau des Fensters
+
+1. **Ergebnis-Karte** – großes Symbol, Klartext („Kopiert – aber langsam“) und darunter der Ablauf
+   **Tastatur → Programm → Zwischenablage**. Der Punkt, der rot/orange wird, ist der Schuldige.
+2. **Tasten-Spur** – die letzten Tasten als kleine Tastenkappen. `Strg + C` = gleichzeitig gehalten,
+   `Strg › C` = nacheinander (zu früh losgelassen), rot umrandet = Taste hat doppelt ausgelöst (prellt).
+   Liegt **nur im Arbeitsspeicher** und ist nach 8 Sekunden weg.
+3. **Verlauf** – farbige Einträge mit Uhrzeit, Programm, Dauer und der Tastenfolge dazu.
+4. **Notizen** – ganz normaler Notizzettel.
+
+⚙ oben rechts (oder Rechtsklick): Immer vorne, Kompaktansicht (auch per Doppelklick auf die Karte),
+Tasten-Spur, Textvorschau, Fehlgriffe, Ton bei Problemen, Leuchtdauer, Erklärung.
 
 ## Datenschutz
 
 - **Kein Netzwerk.** Das Programm enthält keinen einzigen Netzwerkaufruf.
-- Die Tastatur wird nur auf Strg+C / Strg+X / Strg+Einfg (und „Strg ohne C“) geprüft.
-  Alle anderen Tasten werden sofort ignoriert, nichts wird gespeichert.
+- Die Tasten-Spur hält die letzten Tasten nur im Arbeitsspeicher (max. 10 s / 80 Tasten),
+  wird nie auf die Platte geschrieben und lässt sich im ⚙-Menü abschalten.
 - Der Inhalt der Zwischenablage wird standardmäßig **nicht** gelesen, nur die Art (Text/Bild/…).
 - Gespeichert wird nur deine Notiz und die Fenstereinstellungen, lokal unter
   `%APPDATA%\KopierCheck\`.

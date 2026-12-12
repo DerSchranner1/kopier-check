@@ -30,6 +30,9 @@ namespace KopierCheck
         /// <summary>Strg kurz alleine getippt (ohne andere Taste): Zeitpunkt.</summary>
         public event Action<long> CtrlAlone;
 
+        /// <summary>Jede Taste runter/hoch (ohne Wiederholungen) – nur für die flüchtige Tasten-Spur.</summary>
+        public event Action<uint, uint, uint, bool, long> KeyRaw;
+
         Native.LowLevelKeyboardProc proc; // Referenz halten, sonst räumt der GC den Delegate weg
         IntPtr hook = IntPtr.Zero;
         readonly bool[] held = new bool[256];
@@ -66,7 +69,7 @@ namespace KopierCheck
                 {
                     int msg = wParam.ToInt32();
                     var k = (Native.KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Native.KBDLLHOOKSTRUCT));
-                    Handle(msg, k.vkCode);
+                    Handle(msg, k.vkCode, k.scanCode, k.flags);
                 }
                 catch
                 {
@@ -76,12 +79,28 @@ namespace KopierCheck
             return Native.CallNextHookEx(hook, nCode, wParam, lParam);
         }
 
-        void Handle(int msg, uint vk)
+        void Handle(int msg, uint vk, uint scan, uint flags)
         {
             if (vk > 255) return;
             bool down = msg == Native.WM_KEYDOWN || msg == Native.WM_SYSKEYDOWN;
             bool up = msg == Native.WM_KEYUP || msg == Native.WM_SYSKEYUP;
             long now = Clock.Ms;
+
+            bool repeat = false;
+            if (down)
+            {
+                repeat = held[vk];
+                held[vk] = true;
+            }
+            else if (up)
+            {
+                held[vk] = false;
+            }
+            if (!repeat && (down || up))
+            {
+                var raw = KeyRaw;
+                if (raw != null) raw(vk, scan, flags, down, now);
+            }
 
             bool isCtrl = vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL;
             if (isCtrl)
@@ -109,8 +128,6 @@ namespace KopierCheck
             if (down)
             {
                 ctrlAlone = false;
-                bool repeat = held[vk];
-                held[vk] = true;
                 if (repeat) return; // Tastenwiederholung beim Gedrückthalten
 
                 bool ctrl = Native.KeyIsDown(VK_CONTROL);
@@ -135,10 +152,6 @@ namespace KopierCheck
                     var h = LateC;
                     if (h != null) h(now - lastCtrlUpMs, now);
                 }
-            }
-            else if (up)
-            {
-                held[vk] = false;
             }
         }
     }

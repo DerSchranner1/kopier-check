@@ -9,7 +9,7 @@
     <AssemblyName>KopierCheck</AssemblyName>
     <RootNamespace>KopierCheck</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>Kopier-Check</Product>
     <Description>Sticky Note, die anzeigt, ob Strg+C wirklich kopiert hat. Komplett offline.</Description>
     <Copyright>Matthias</Copyright>

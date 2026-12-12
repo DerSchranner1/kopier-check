@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace KopierCheck
 {
@@ -96,6 +97,50 @@ namespace KopierCheck
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool SetProcessDPIAware();
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern int GetKeyNameText(int lParam, StringBuilder lpString, int cchSize);
+
+        /// <summary>Lesbarer Tastenname, z. B. "Strg", "C", "Ü", "F5".</summary>
+        public static string KeyName(uint vk, uint scanCode, uint flags)
+        {
+            switch (vk)
+            {
+                case 0xA2: case 0xA3: case 0x11: return "Strg";
+                case 0xA0: case 0xA1: case 0x10: return "⇧";
+                case 0xA4: case 0x12: return "Alt";
+                case 0xA5: return "AltGr";
+                case 0x5B: case 0x5C: return "Win";
+                case 0x0D: return "Enter";
+                case 0x09: return "Tab";
+                case 0x20: return "Leer";
+                case 0x1B: return "Esc";
+                case 0x08: return "⌫";
+                case 0x2E: return "Entf";
+                case 0x2D: return "Einfg";
+                case 0x25: return "←";
+                case 0x26: return "↑";
+                case 0x27: return "→";
+                case 0x28: return "↓";
+                case 0x14: return "Feststell";
+            }
+            if ((vk >= 0x30 && vk <= 0x39) || (vk >= 0x41 && vk <= 0x5A)) return ((char)vk).ToString();
+            if (vk >= 0x70 && vk <= 0x87) return "F" + (vk - 0x6F);
+            try
+            {
+                var sb = new StringBuilder(32);
+                int lp = (int)((scanCode & 0xFF) << 16) | (int)((flags & 1) << 24);
+                if (GetKeyNameText(lp, sb, sb.Capacity) > 0)
+                {
+                    string n = sb.ToString();
+                    return n.Length > 7 ? n.Substring(0, 7) : n;
+                }
+            }
+            catch
+            {
+            }
+            return "#" + vk.ToString("X2");
+        }
 
         public static bool KeyIsDown(int vk)
         {
