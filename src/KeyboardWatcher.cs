@@ -36,6 +36,7 @@ namespace KopierCheck
         Native.LowLevelKeyboardProc proc; // Referenz halten, sonst räumt der GC den Delegate weg
         IntPtr hook = IntPtr.Zero;
         readonly bool[] held = new bool[256];
+        readonly long[] lastUp = new long[256];
         bool ctrlDown;
         bool ctrlAlone;
         long ctrlDownMs;
@@ -87,14 +88,17 @@ namespace KopierCheck
             long now = Clock.Ms;
 
             bool repeat = false;
+            bool bounce = false;
             if (down)
             {
                 repeat = held[vk];
                 held[vk] = true;
+                bounce = !repeat && lastUp[vk] > 0 && now - lastUp[vk] < 30;
             }
             else if (up)
             {
                 held[vk] = false;
+                lastUp[vk] = now;
             }
             if (!repeat && (down || up))
             {
@@ -141,7 +145,7 @@ namespace KopierCheck
                     if (vk == VK_C) name = "Strg+C";
                     else if (vk == VK_X) name = "Strg+X";
                     else if (vk == VK_INSERT && !shift) name = "Strg+Einfg";
-                    if (name != null)
+                    if (name != null && !bounce) // prellende Taste nicht als zweites Strg+C zählen
                     {
                         var h = CopyKey;
                         if (h != null) h(name, Native.GetForegroundWindow(), now);
