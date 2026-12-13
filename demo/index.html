@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kopier-Check zum Ausprobieren</title>
-<meta name="claude:search" content="Interaktive Vorschau der Windows-App Kopier-Check: ein gelber Notizzettel, der aufleuchtet, wenn Strg+C wirklich kopiert hat. Man spielt Beispiele ab (alles gut, Programm hängt, Strg zu früh losgelassen, Taste prellt) oder testet selbst mit echten Tasten im Browser. Zeigt den Ablauf Tastatur, Programm, Zwischenablage und eine Tasten-Spur. Ähnlich einem Clipboard-Monitor oder Tastatur-Tester.">
+<meta name="claude:search" content="Interaktive Vorschau der Windows-App Kopier-Check, einem Begleiter fürs Kopieren und Einfügen: ein gelber Notizzettel zeigt immer, was in der Zwischenablage ist, leuchtet bei Strg+C und Strg+V auf und warnt, wenn alter Inhalt eingefügt wird. Man spielt Beispiele ab (aus Excel kopieren, zu früh eingefügt, Leerzeichen am Ende, Screenshot, Dateien) oder testet selbst. Ähnlich einem Clipboard-Viewer oder Zwischenablage-Monitor.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600&family=Inter:wght@400;600;700&display=swap">
 <style>
@@ -29,13 +29,13 @@ button,select{font:inherit}
 .top p{max-width:62ch;margin:10px 0 0;font-size:17px}
 .dl{display:inline-flex;align-items:center;gap:8px;margin-top:16px;background:#10223a;color:#fff;text-decoration:none;font-weight:700;padding:11px 18px;border-radius:10px;min-height:44px}
 .dl:hover{background:var(--acc);color:#10223a}
-.grid{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:28px;align-items:start;margin-top:-6px;padding:0 16px 40px}
+.grid{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:28px;align-items:start;padding:0 16px 40px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 </style>
 <header class="top">
   <div class="wrap">
-    <h1>Kopier-Check zum Ausprobieren</h1>
-    <p>Spiel rechts ein Beispiel ab und schau, was der Notizzettel daraus macht. Am PC kannst du auch selbst Strg+C drücken. Die echte App macht dasselbe für ganz Windows.</p>
+    <h1>Dein Begleiter beim Kopieren und Einfügen</h1>
+    <p>Der Notizzettel zeigt immer, was gerade in der Zwischenablage ist. Bei Strg+C und Strg+V leuchtet er kurz auf und warnt, wenn du alten Inhalt einfügst. Spiel ein Beispiel ab.</p>
     <a class="dl" href="https://github.com/DerSchranner1/kopier-check/releases/download/aktuell/KopierCheck.exe">⬇ KopierCheck.exe herunterladen</a>
   </div>
 </header>
@@ -44,74 +44,59 @@ button,select{font:inherit}
 .app{position:sticky;top:12px;margin-top:20px}
 @media(max-width:900px){.app{position:static}}
 .win{background:#fff6a8;color:#28261e;border:6px solid #e4d06e;border-radius:10px;box-shadow:0 14px 40px #10223a40;overflow:hidden;position:relative}
-.bar{display:flex;justify-content:space-between;align-items:center;background:#f3e48c;padding:4px 6px 4px 12px;font-size:13px;font-weight:600}
+.bar{display:flex;justify-content:space-between;align-items:center;background:#f3e48c;padding:2px 4px 2px 12px;font-size:13px;font-weight:600}
 .bar button{width:44px;height:36px;border:0;background:none;font-size:20px;cursor:pointer;border-radius:6px;color:#28261e}
 .bar button:hover{background:#e8d877}
-.card{background:#fffbd7;padding:14px 14px 12px}
-.row{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px}
-.sym{width:52px;height:52px;border-radius:50%;background:#d6cea0;color:#fff;display:grid;place-items:center;font:700 26px/1 Inter,sans-serif}
-.hd{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.hd b{font:600 21px/1.15 Outfit,Inter,sans-serif}
-.hd span{font-size:12px;color:#695f3c;white-space:nowrap}
-.card p{margin:4px 0 0;font-size:14px;line-height:1.4;color:#3c3723;min-height:40px}
-.dly{text-align:center;font-size:13px;font-weight:700;min-height:18px;margin-top:6px}
-.flow{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto;align-items:start;padding:0 4px}
-.nd{display:grid;justify-items:center;gap:3px;font-size:12px;width:88px}
-.nd i{width:22px;height:22px;border-radius:50%;border:2px solid #d6cea0;background:transparent;display:grid;place-items:center;font:700 12px/1 Inter,sans-serif;color:#fff}
-.ln{height:4px;margin-top:9px;border-top:4px dotted #d6cea0}
-[data-s=ok]{--k:#56a55e}[data-s=warn]{--k:#b97b34}[data-s=bad]{--k:#b94c4c}[data-s=wait]{--k:#b9a248}[data-s=info]{--k:#678eb9}
-.nd:not([data-s=off]) i{background:var(--k);border-color:var(--k)}
-.ln:not([data-s=off]){border-top:4px solid var(--k)}
-.nd[data-s=wait] i{animation:pulse .7s ease-in-out infinite alternate}
-@keyframes pulse{to{transform:scale(1.25)}}
+.st{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 12px;background:#fffbd7}
+.sym{width:36px;height:36px;border-radius:50%;background:#d6cea0;color:#fff;display:grid;place-items:center;font:700 18px/1 Inter,sans-serif}
+.st b{display:block;font:600 17px/1.2 Outfit,Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st small{display:block;font-size:13px;color:#3c3723;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st span{font-size:12px;color:#695f3c;align-self:start}
+.strip{background:#faf0af;height:40px;display:flex;align-items:center;justify-content:flex-end;gap:4px;padding:0 10px;overflow:hidden;white-space:nowrap}
+.strip em{margin-right:auto;font-size:13px;color:#695f3c;overflow:hidden;text-overflow:ellipsis}
+.cap{flex:none;font:700 13px/1 Inter,sans-serif;padding:5px 8px;border:1.5px solid #a0946a;border-radius:6px;background:#fffffa;transition:opacity .3s}
+.cap.c{background:#c8deff}.cap.k{background:#bef0c4}
+.cap.dn{background:#6f6f6f;color:#fff;border-color:#555}
+.cap.b{border:3px solid #dc2828}
+.sep{flex:none;font-weight:700;width:12px;text-align:center}
+.hh{font-size:12px;font-weight:700;color:#695f3c;padding:10px 12px 4px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.frame{margin:0 8px;padding:3px;background:#e2d278;border-radius:4px}
+.clip{background:#fffef0;height:150px;overflow:auto;padding:8px 10px;font:15px/1.45 Inter,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
+.clip.dim{color:#7a7050;font-style:italic}
+.clip img{display:block;max-width:100%;max-height:134px;margin:0 auto}
+.clip .ws{background:#ffd9a8;color:#a0500a;border-radius:2px}
+.hint{font-size:13px;color:#695f3c;padding:4px 12px 0;min-height:22px}
+.hint.warn{color:#aa500a;font-weight:700}
 </style>
 <main class="grid wrap">
 <section class="app" aria-label="Kopier-Check Fenster">
   <div class="win" id="win">
     <div class="bar"><span>Kopier-Check</span><button id="gear" aria-label="Einstellungen" aria-expanded="false">⚙</button></div>
-    <div class="card" id="card">
-      <div class="row">
-        <div class="sym" id="sym">?</div>
-        <div><div class="hd"><b id="head">Bereit</b><span id="ago"></span></div>
-        <p id="detail">Spiel ein Beispiel ab oder drück Strg+C. Bleibt alles ruhig, kam die Taste nicht an.</p></div>
-      </div>
-      <div class="dly" id="dl"></div>
-      <div class="flow">
-        <div class="nd" id="n0" data-s="off"><i></i><span id="l0">Tastatur</span></div>
-        <div class="ln" id="c1" data-s="off"></div>
-        <div class="nd" id="n1" data-s="off"><i></i><span>Programm</span></div>
-        <div class="ln" id="c2" data-s="off"></div>
-        <div class="nd" id="n2" data-s="off"><i></i><span>Zwischenablage</span></div>
-      </div>
-    </div>
+    <div class="st" id="st"><div class="sym" id="sym">?</div><div><b id="head">Bereit</b><small id="detail">Kopier etwas – unten siehst du immer, was drin ist</small></div><span id="ago"></span></div>
+    <div class="strip" id="strip" title="Was die Tastatur geschickt hat – nur im Speicher, nach 8 s weg"></div>
+    <div class="hh"><span id="clipHead">In der Zwischenablage: leer</span></div>
+    <div class="frame" id="frame"><div class="clip dim" id="clip">Die Zwischenablage ist leer – Strg+V würde nichts einfügen.</div></div>
+    <div class="hint" id="hint"></div>
 
 <style>
-.strip{background:#faf0af;height:46px;display:flex;align-items:center;justify-content:flex-end;gap:4px;padding:0 10px;overflow:hidden;white-space:nowrap}
-.strip em{margin-right:auto;font-size:13px;color:#695f3c;overflow:hidden;text-overflow:ellipsis}
-.cap{flex:none;font:700 13px/1 Inter,sans-serif;padding:6px 8px;border:1.5px solid #a0946a;border-radius:6px;background:#fffffa;transition:opacity .3s}
-.cap.c{background:#c8deff}.cap.k{background:#bef0c4}
-.cap.dn{background:#6f6f6f;color:#fff;border-color:#555}
-.cap.b{border:3px solid #dc2828}
-.sep{flex:none;font-weight:700;color:#28261e;width:12px;text-align:center}
-.hh{font-size:12px;font-weight:700;color:#695f3c;padding:10px 12px 4px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.hist{max-height:300px;overflow-y:auto;padding:0 10px}
-.ev{background:color-mix(in srgb,var(--c) 38%,#fff);border-left:5px solid var(--s);padding:6px 10px;margin-bottom:5px;border-radius:3px;display:grid}
-.ev b{font-size:14px}.ev small{font-size:12px;color:#695f3c}.ev code{font:600 12px Inter,sans-serif;color:#46466e}
-.none{font-size:13px;color:#695f3c;padding:4px 2px 8px}
-textarea{width:100%;border:0;background:transparent;resize:vertical;min-height:84px;padding:4px 12px 12px;font:16px/1.45 Inter,sans-serif;color:#28261e}
+.hist{max-height:220px;overflow-y:auto;padding:0 8px}
+.ev{background:color-mix(in srgb,var(--c) 38%,#fff);border-left:5px solid var(--s);padding:5px 10px;margin-bottom:5px;border-radius:3px;display:grid}
+.ev b{font-size:14px}.ev small{font-size:12px;color:#695f3c;overflow-wrap:anywhere}.ev code{font:600 12px Inter,sans-serif;color:#46466e}
+.none{font-size:13px;color:#695f3c;padding:2px 4px 8px}
+textarea{width:100%;border:0;background:transparent;resize:vertical;min-height:70px;padding:4px 12px 12px;font:16px/1.45 Inter,sans-serif;color:#28261e}
 textarea:focus-visible{outline:2px dashed #b9a248;outline-offset:-4px}
-.menu{position:absolute;top:44px;right:8px;background:#fff;color:#10223a;border:1px solid #d5ccA0;border-radius:8px;box-shadow:0 8px 24px #0003;padding:8px;display:grid;gap:2px;z-index:2;width:250px}
+.menu{position:absolute;top:42px;right:8px;background:#fff;color:#10223a;border:1px solid #d5cca0;border-radius:8px;box-shadow:0 8px 24px #0003;padding:8px;display:grid;gap:2px;z-index:2;width:270px}
+.menu[hidden]{display:none}
 .menu label,.menu button{display:flex;gap:8px;align-items:center;min-height:40px;padding:0 8px;border-radius:6px;font-size:14px;background:none;border:0;cursor:pointer;text-align:left;color:inherit}
 .menu label:hover,.menu button:hover{background:#f3eecd}
 .menu select{margin-left:auto;font-size:16px}
-.menu[hidden]{display:none}
 </style>
-    <div class="strip" id="strip" title="Was die Tastatur geschickt hat – nur im Speicher, nach 8 s weg"></div>
     <div class="hh"><span>Verlauf</span><span id="cnt"></span></div>
     <div class="hist" id="hist"><div class="none" id="none">Noch nichts passiert.</div></div>
     <div class="hh"><span>Notizen</span><span>bleibt in diesem Browser</span></div>
-    <textarea id="notes" aria-label="Notizen" placeholder="Hier ist Platz für Notizen …"></textarea>
+    <textarea id="notes" aria-label="Notizen" placeholder="Hier kannst du auch Strg+V ausprobieren …"></textarea>
     <div class="menu" id="menu" hidden>
+      <label><input type="checkbox" id="oShow" checked> Inhalt der Zwischenablage anzeigen</label>
       <label><input type="checkbox" id="oTrace" checked> Tasten-Spur anzeigen</label>
       <label><input type="checkbox" id="oMiss" checked> Fehlgriffe melden (lila)</label>
       <label>Leuchtdauer <select id="oFade"><option>2</option><option selected>5</option><option>10</option><option>20</option></select> s</label>
@@ -128,39 +113,38 @@ aside h2{font-size:clamp(26px,4vw,34px);margin-bottom:6px}
 .ex button{display:grid;grid-template-columns:14px minmax(0,1fr);gap:4px 10px;text-align:left;background:var(--soft);border:2px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;color:var(--ink);min-height:44px}
 .ex button:hover{border-color:var(--acc)}
 .ex button.on{border-color:var(--acc);box-shadow:0 0 0 3px #ff7a1a40}
-.ex i{width:14px;height:14px;border-radius:50%;margin-top:4px;background:var(--d)}
+.ex i,.leg i{width:14px;height:14px;border-radius:50%;margin-top:5px;background:var(--d)}
 .ex b{font-size:16px}
 .ex span{grid-column:2;font-size:14px;color:var(--mut);line-height:1.35}
 .test{background:var(--soft);border:2px solid var(--line);border-radius:12px;padding:16px}
-.sample{background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:10px 12px;margin:10px 0;user-select:text}
+.sample{background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:10px 12px;margin:10px 0}
 .test input{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .test label{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-weight:600}
 .test select{font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
 .tip{font-size:14px;color:var(--mut);margin:10px 0 0}
 .leg{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-.leg li{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px;align-items:start}
-.leg i{width:14px;height:14px;border-radius:50%;margin-top:5px;background:var(--d)}
+.leg li{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px}
 </style>
 <aside>
   <section>
     <h2>Beispiele zum Abspielen</h2>
-    <p class="lead">Jedes Beispiel spielt einen echten Ablauf mit Tasten und Zwischenablage nach. Schau dabei auf die Karte und die Tasten-Spur.</p>
+    <p class="lead">Jedes Beispiel spielt Tasten und Zwischenablage nach, wie es am PC passieren würde. Schau auf die Statuszeile, den Inhalt und den Verlauf.</p>
     <div class="ex" id="ex"></div>
   </section>
 
   <section class="test">
     <h2>Selbst testen</h2>
-    <p class="tip" style="margin-top:4px">Am PC: Text markieren und Strg+C drücken, auch mal ohne Markierung oder absichtlich daneben. Am Handy: Text lange drücken und „Kopieren“ wählen.</p>
-    <div class="sample">Probier mich: Lieferschein 4711, Palette 3 von 5, Abholung Mittwoch 14 Uhr.</div>
-    <input id="tin" value="Oder markier hier etwas und kopier es" aria-label="Testfeld">
+    <p class="tip" style="margin-top:4px">Am PC: Text markieren, Strg+C, dann ins Feld oder in die Notizen klicken und Strg+V. Probier auch Strg+C ohne Markierung und danach Strg+V. Am Handy: Text lange drücken und „Kopieren“ wählen.</p>
+    <div class="sample">Lieferschein 4711 · Palette 3 von 5 · Abholung Mittwoch 14 Uhr</div>
+    <input id="tin" value="Hier markieren, kopieren oder einfügen" aria-label="Testfeld">
     <label>Das Programm hier tut so, als ob es
       <select id="mode"><option value="normal">normal reagiert</option><option value="hang">1,2 s hängt</option><option value="block">nicht kopiert</option></select>
     </label>
-    <p class="tip">Die Seite sieht nur Tasten und Kopieren in diesem Fenster. Die EXE sieht das in allen Programmen.</p>
+    <p class="tip">Die Seite sieht nur, was in diesem Fenster passiert. Die EXE sieht alle Programme.</p>
   </section>
 
   <section>
-    <h2>So liest du die Karte</h2>
+    <h2>So liest du die Farben</h2>
     <ul class="leg" id="leg"></ul>
   </section>
 </aside>
@@ -171,49 +155,114 @@ aside h2{font-size:clamp(26px,4vw,34px);margin-bottom:6px}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const now=()=>performance.now();
-const COL={none:'#fff6a8',pending:'#ffde59',ok:'#6ee27a',slow:'#ffa53c',fail:'#ff5f5f',mouse:'#87c0ff',miss:'#c8a0ff'};
-const STR={none:'#d6cea0',pending:'#b9a248',ok:'#56a55e',slow:'#b97b34',fail:'#b94c4c',mouse:'#678eb9',miss:'#9378b9'};
-const SYM={none:'?',pending:'…',ok:'✓',slow:'!',fail:'✕',mouse:'✓',miss:'~'};
-const MARK={ok:'✓',info:'✓',bad:'✕',warn:'!',wait:'…',off:''};
-const SLOW=400,TIMEOUT=2500,DEB=250,HOLD=900,ALONE_WAIT=450,BOUNCE=30,SHOW=8000;
+const COL={none:'#fff6a8',pending:'#ffde59',ok:'#6ee27a',slow:'#ffa53c',fail:'#ff5f5f',mouse:'#87c0ff',miss:'#c8a0ff',paste:'#69d4cd'};
+const STR={none:'#d6cea0',pending:'#b9a248',ok:'#56a55e',slow:'#b97b34',fail:'#b94c4c',mouse:'#678eb9',miss:'#9378b9',paste:'#4f9a95'};
+const SYM={none:'?',pending:'…',ok:'✓',slow:'!',fail:'✕',mouse:'✓',miss:'~',paste:'↓'};
+const SLOW=400,TIMEOUT=2500,DEB=250,HOLD=900,ALONE_WAIT=450,BOUNCE=30,SHOW=8000,OLD=60000;
 const COPY={KeyC:'Strg+C',KeyX:'Strg+X',Insert:'Strg+Einfg'};
 
-const S={trace:true,miss:true,fade:5};
+const S={trace:true,miss:true,show:true,fade:5};
 try{Object.assign(S,JSON.parse(localStorage.getItem('kc-opt')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('kc-opt',JSON.stringify(S))}catch(e){}};
-$('oTrace').checked=S.trace;$('oMiss').checked=S.miss;$('oFade').value=String(S.fade);
+$('oTrace').checked=S.trace;$('oMiss').checked=S.miss;$('oShow').checked=S.show;$('oFade').value=String(S.fade);
 try{$('notes').value=localStorage.getItem('kc-notes')||''}catch(e){}
 $('notes').addEventListener('input',()=>{try{localStorage.setItem('kc-notes',$('notes').value)}catch(e){}});
 
-let pending=-1,pName='',pApp='',failEv=null,failT=-1,failName='',failApp='',lastClip=-1e9,lastCopyKey=-1e9,aloneT=-1;
+let pending=-1,pName='',pApp='',failEv=null,failT=-1,failName='',failApp='',lastClip=-1e9,lastCopyKey=-1e9,lastMiss=-1e9,aloneT=-1;
 let ctrlDown=false,ctrlAlone=false,ctrlDownT=0,lastCtrlUp=-1e9,lastResult=-1,tok=0,app='diese Seite';
-const cnt={ok:0,slow:0,fail:0,mouse:0,miss:0};
+let clip={type:'empty',owner:'',t:null};
+const cnt={copy:0,paste:0,fail:0,miss:0};
 let presses=[];const open={},lastUp={},held=new Set();
 
 const fmt=ms=>ms<1000?Math.round(ms)+' ms':(ms/1000).toFixed(1).replace('.',',')+' s';
 const ago=ms=>{const s=Math.floor(ms/1000);return s<60?s+' s':s<3600?Math.floor(s/60)+' min':Math.floor(s/3600)+' h'};
+const appName=a=>a&&a!=='?'?a:'dem Programm';
 
-function flash(k,hold){
-  const card=$('card'),win=$('win'),my=++tok;
-  card.style.transition=win.style.transition='none';
-  card.style.background=COL[k];win.style.borderColor=STR[k];
-  void card.offsetWidth;
+// ---- Inhalt der Zwischenablage ----
+function summary(c){
+  if(c.type==='empty')return 'leer';
+  if(c.type==='text')return `Text, ${c.text.length} Zeichen`;
+  if(c.type==='image')return 'Bild, 1280 × 720 px';
+  if(c.type==='files')return c.files.length===1?'1 Datei':c.files.length+' Dateien';
+  return 'verborgen';
+}
+function snippet(c){
+  if(c.type==='text'){const t=c.text.replace(/[\r\n\t]/g,' ').trim();return t.length>40?t.slice(0,40)+'…':t}
+  if(c.type==='files')return c.files[0].split('\\').pop()+(c.files.length>1?' …':'');
+  return '';
+}
+function hints(t){
+  const p=[];let w=false;const lines=t.split('\n').length-(t.endsWith('\n')?1:0);
+  p.push(lines===1?'1 Zeile':lines+' Zeilen');
+  if(t.length&&!t.trim().length){p.push('nur Leerzeichen!');w=true}
+  else{
+    const end=(t.match(/[ \t\r\n]+$/)||[''])[0];
+    if(/[\r\n]/.test(end)){p.push('Zeilenumbruch am Ende');w=true}
+    if(/[ \t]/.test(end)){p.push('Leerzeichen am Ende');w=true}
+    if(/^[ \t]/.test(t)){p.push('Leerzeichen am Anfang');w=true}
+  }
+  if(t.includes('\t'))p.push('Tabs drin (Tabelle)');
+  return [p.join('  ·  '),w];
+}
+// Leerzeichen, Tabs und Umbrüche am Rand sichtbar machen
+function showText(t){
+  const m=t.match(/^([ \t]*)([\s\S]*?)([ \t\r\n]*)$/);
+  const mark=s=>s.replace(/ /g,'·').replace(/\t/g,'→').replace(/\r?\n/g,'↵\n');
+  return (m[1]?`<span class="ws">${esc(mark(m[1]))}</span>`:'')+esc(m[2]).replace(/\t/g,'<span class="ws">→</span>\t')+(m[3]?`<span class="ws">${esc(mark(m[3]))}</span>`:'');
+}
+let shotUrl='';
+function screenshot(){
+  if(shotUrl)return shotUrl;
+  const c=document.createElement('canvas');c.width=640;c.height=360;const g=c.getContext('2d');
+  g.fillStyle='#dfe8f2';g.fillRect(0,0,640,360);
+  g.fillStyle='#ffffff';g.fillRect(40,30,560,300);
+  g.fillStyle='#2b6cb0';g.fillRect(40,30,560,34);
+  g.fillStyle='#fff';g.font='bold 18px sans-serif';g.fillText('Lieferübersicht',56,54);
+  const rows=[['4711','Palette 3/5','Mi 14:00'],['4712','Karton 12','Do 09:30'],['4713','Palette 1/1','Fr 11:00']];
+  g.font='16px sans-serif';
+  rows.forEach((r,i)=>{const y=110+i*44;g.fillStyle=i%2?'#f4f7fb':'#fff';g.fillRect(56,y-26,528,40);g.fillStyle='#10223a';r.forEach((v,j)=>g.fillText(v,72+j*170,y))});
+  g.fillStyle='#ff7a1a';g.fillRect(56,256,140,40);g.fillStyle='#fff';g.font='bold 16px sans-serif';g.fillText('Abholen',92,282);
+  return shotUrl=c.toDataURL('image/png');
+}
+function renderClip(){
+  const box=$('clip'),c=clip;let hint='',warn=false;
+  box.classList.add('dim');
+  if(c.type==='hidden'){box.textContent='Vom Passwort-Manager kopiert – der Inhalt wird absichtlich nicht angezeigt.';hint='verborgen'}
+  else if(!S.show)box.textContent='Inhalt ausgeblendet (⚙).';
+  else if(c.type==='empty')box.textContent='Die Zwischenablage ist leer – Strg+V würde nichts einfügen.';
+  else{
+    box.classList.remove('dim');
+    if(c.type==='text'){box.innerHTML=showText(c.text);[hint,warn]=hints(c.text)}
+    else if(c.type==='image'){box.innerHTML=`<img src="${screenshot()}" alt="Kopierter Screenshot einer Lieferübersicht">`;hint='Bild – einfügen geht nur, wo Bilder erlaubt sind'}
+    else{box.textContent=c.files.join('\n');hint='Dateien – Strg+V im Explorer kopiert sie dorthin'}
+  }
+  $('hint').textContent=hint;$('hint').classList.toggle('warn',warn);
+  clipHead();
+}
+function clipHead(){
+  let h='In der Zwischenablage:  '+summary(clip);
+  if(clip.type!=='empty'&&clip.owner)h+='  ·  aus '+clip.owner;
+  if(clip.t!=null)h+='  ·  vor '+ago(now()-clip.t);
+  if($('clipHead').textContent!==h)$('clipHead').textContent=h;
+}
+
+// ---- Anzeige ----
+function flash(k,head,detail,hold){
+  $('sym').textContent=SYM[k];$('sym').style.background=STR[k];
+  $('head').textContent=head;$('detail').textContent=detail;
+  if(k!=='pending')lastResult=now();
+  const st=$('st'),win=$('win'),fr=$('frame'),my=++tok;
+  for(const e of [st,win,fr])e.style.transition='none';
+  st.style.background=COL[k];win.style.borderColor=STR[k];fr.style.background=k==='none'?'#e2d278':COL[k];
+  void st.offsetWidth;
   if(hold)return;
   setTimeout(()=>{if(my!==tok)return;
     const tr=`background ${S.fade}s linear, border-color ${S.fade}s linear`;
-    card.style.transition=win.style.transition=tr;
-    card.style.background=k==='none'?'#fffbd7':`color-mix(in srgb, ${COL[k]} 26%, #fffbd7)`;
-    win.style.borderColor='#e4d06e';},HOLD);
+    for(const e of [st,win,fr])e.style.transition=tr;
+    st.style.background=k==='none'?'#fffbd7':`color-mix(in srgb, ${COL[k]} 26%, #fffbd7)`;
+    win.style.borderColor='#e4d06e';fr.style.background='#e2d278';},HOLD);
 }
-function show(k,head,detail,st,keyLabel,delay,hold){
-  $('sym').textContent=SYM[k];$('sym').style.background=STR[k];
-  $('head').textContent=head;$('detail').textContent=detail;
-  ['n0','n1','n2'].forEach((id,i)=>{$(id).dataset.s=st[i];$(id).firstElementChild.textContent=MARK[st[i]]});
-  $('c1').dataset.s=st[1];$('c2').dataset.s=st[2];
-  $('l0').textContent=keyLabel||'Tastatur';$('dl').textContent=delay||'';
-  flash(k,hold);if(k!=='pending')lastResult=now();
-}
-function counters(){$('cnt').textContent=`✓ ${cnt.ok}  ! ${cnt.slow}  ✕ ${cnt.fail}  Maus ${cnt.mouse}  ~ ${cnt.miss}`}
+function counters(){$('cnt').textContent=`✓ ${cnt.copy}  ↓ ${cnt.paste}  ✕ ${cnt.fail}  ~ ${cnt.miss}`}
 function drawEv(o){
   const d=o.d;d.style.setProperty('--c',COL[o.k]);d.style.setProperty('--s',STR[o.k]);
   d.innerHTML=`<b>${SYM[o.k]}  ${esc(o.head)}</b><small>${o.t.toLocaleTimeString('de-DE')} · ${esc(o.meta)}</small>${o.trace?`<code>⌨ ${esc(o.trace)}</code>`:''}`;
@@ -234,15 +283,18 @@ function trace(from,to){
 
 // ---- Tasten ----
 const isCtrl=c=>c==='ControlLeft'||c==='ControlRight';
-function keyDown(code,label,t,ctrlHeld){
+function keyDown(code,label,t,ctrlHeld,shiftHeld){
   if(held.has(code))return;held.add(code);
-  const p={code,label,down:t,up:-1,bounce:lastUp[code]!==undefined&&t-lastUp[code]<BOUNCE,ctrl:isCtrl(code),copy:!!COPY[code]};
+  const p={code,label,down:t,up:-1,bounce:lastUp[code]!==undefined&&t-lastUp[code]<BOUNCE,ctrl:isCtrl(code),copy:!!COPY[code]||code==='KeyV'};
   if(S.trace){presses.push(p);open[code]=p;if(presses.length>80)presses.shift();}
   if(p.bounce&&(p.ctrl||p.copy)&&S.miss){cnt.miss++;addEv('miss',`Taste ${label} hat doppelt ausgelöst`,`nach nur ${Math.round(t-lastUp[code])} ms – Taste prellt?`,trace(t-1000,t));counters();}
   if(p.ctrl){if(!ctrlDown){ctrlDown=true;ctrlAlone=true;ctrlDownT=t}return}
   ctrlAlone=false;
-  if(ctrlHeld&&COPY[code]&&!p.bounce)onCopyKey(COPY[code],t);
-  else if(!ctrlHeld&&code==='KeyC'&&t-lastCtrlUp<400)onLateC(t-lastCtrlUp,t);
+  if(p.bounce)return;
+  if(ctrlHeld&&COPY[code]&&!(code==='Insert'&&shiftHeld))onCopyKey(COPY[code],t);
+  else if(ctrlHeld&&code==='KeyV')onPasteKey('Strg+V',t);
+  else if(!ctrlHeld&&shiftHeld&&code==='Insert')onPasteKey('Umschalt+Einfg',t);
+  else if(!ctrlHeld&&(code==='KeyC'||code==='KeyV')&&t-lastCtrlUp<400)onLateKey(code==='KeyC'?'C':'V',t-lastCtrlUp,t);
 }
 function keyUp(code,t){
   held.delete(code);
@@ -254,43 +306,53 @@ function keyUp(code,t){
   }
 }
 
-// ---- Ereignisse ----
+// ---- Kopieren ----
 function onCopyKey(name,t){
   pending=t;pName=name;pApp=app;failEv=null;lastCopyKey=t;aloneT=-1;
-  show('pending',name+' ist angekommen',`Warte, ob ${pApp} etwas in die Zwischenablage legt …`,['ok','wait','off'],'Tastatur','',true);
+  flash('pending',name+' angekommen …','warte, ob '+appName(pApp)+' kopiert',true);
 }
-function onClip(t,kind){
-  if(t-lastClip<DEB){lastClip=t;return}
+function onClip(t,content){
+  clip={...content,owner:app,t};
+  if(t-lastClip<DEB){lastClip=t;renderClip();return}
   lastClip=t;
+  let ev;
   if(pending>=0){
-    const d=Math.max(0,t-pending),tr=trace(pending-1500,pending+50),nm=pName,ap=pApp;pending=-1;
-    if(d<=SLOW){cnt.ok++;
-      show('ok','Kopiert ✓',`${nm} kam an und ${ap} hat sofort kopiert (${kind}).`,['ok','ok','ok'],'Tastatur',fmt(d));
-      addEv('ok','Kopiert mit '+nm,`${ap} · ${fmt(d)} · ${kind}`,tr);
-    }else{cnt.slow++;
-      show('slow','Kopiert – aber langsam',`${nm} kam sofort an, aber ${ap} hat ${fmt(d)} gebraucht. Das Programm hat gehangen, nicht die Tastatur.`,['ok','warn','ok'],'Tastatur',fmt(d));
-      addEv('slow',`Kopiert, aber ${fmt(d)} gedauert`,`${ap} hing · ${kind}`,tr);
-    }
+    const d=Math.max(0,t-pending),tr=trace(pending-1500,pending+50),nm=pName,ap=pApp;pending=-1;cnt.copy++;clip.owner=ap;
+    if(d<=SLOW){flash('ok','Kopiert aus '+appName(ap),`${nm} → sofort kopiert (${fmt(d)})`);ev=addEv('ok','Kopiert aus '+appName(ap),`${nm} · ${fmt(d)}`,tr)}
+    else{flash('slow','Kopiert – aber langsam',`${appName(ap)} brauchte ${fmt(d)} – Programm hing`);ev=addEv('slow',`Kopiert aus ${appName(ap)} – ${fmt(d)} gedauert`,nm+' · Programm hing',tr)}
   }else if(failEv&&t-failT<30000){
-    const d=t-failT;if(cnt.fail>0)cnt.fail--;cnt.slow++;
-    show('slow','Doch noch kopiert – sehr spät',`${failApp} hat erst nach ${fmt(d)} kopiert. Das Programm hing, die Tastatur war okay.`,['ok','warn','ok'],'Tastatur',fmt(d));
-    Object.assign(failEv,{k:'slow',head:`${failName}: erst nach ${fmt(d)} kopiert`,meta:`${failApp} hing richtig · ${kind}`});drawEv(failEv);failEv=null;
-  }else{cnt.mouse++;
-    show('mouse','Kopiert ohne Tastenkürzel',`Über Maus, Menü oder ein Programm (${app}). Mit Strg+C hatte das nichts zu tun.`,['info','ok','ok'],'Maus / Menü','');
-    addEv('mouse','Kopiert ohne Strg+C',`von ${app} · ${kind}`,null);
+    const d=t-failT;if(cnt.fail>0)cnt.fail--;cnt.copy++;clip.owner=failApp;
+    flash('slow','Doch noch kopiert – sehr spät',`${appName(failApp)} hing ${fmt(d)}`);
+    Object.assign(failEv,{k:'slow',head:`Kopiert aus ${appName(failApp)} – erst nach ${fmt(d)}`,meta:failName+' · Programm hing richtig'});ev=failEv;failEv=null;
+  }else{cnt.copy++;
+    flash('mouse','Kopiert (ohne Strg+C)','über Maus/Menü · von '+app);ev=addEv('mouse','Kopiert ohne Strg+C','von '+app,null);
   }
-  counters();
+  ev.meta+=' · '+(clip.type==='hidden'?'verborgen (Passwort-Manager)':summary(clip)+(snippet(clip)?` · „${snippet(clip)}“`:''));drawEv(ev);
+  renderClip();counters();
 }
-function onLateC(gap,t){
-  aloneT=-1;if(!S.miss)return;cnt.miss++;
-  addEv('miss','Knapp daneben: Strg zu früh losgelassen',`C kam ${Math.round(gap)} ms nach Strg`,trace(t-1200,t));
-  if(pending<0)show('miss','Knapp daneben',`Du hast Strg schon ${Math.round(gap)} ms vor dem C losgelassen. Beide gleichzeitig halten.`,['bad','off','off'],'Tastatur','');
+function onLateKey(key,gap,t){
+  aloneT=-1;if(!S.miss)return;cnt.miss++;lastMiss=t;
+  const what=key==='C'?'nichts kopiert':'nichts eingefügt';
+  addEv('miss','Knapp daneben: Strg zu früh losgelassen',`${key} kam ${Math.round(gap)} ms nach Strg – ${what}`,trace(t-1200,t));
+  if(pending<0)flash('miss','Knapp daneben – '+what,`Strg ${Math.round(gap)} ms vor dem ${key} losgelassen`);
   counters();
 }
 function onAlone(t){
-  if(!S.miss)return;cnt.miss++;
-  addEv('miss','Nur Strg gedrückt – C kam nicht an','Finger daneben oder Taste hakt?',trace(t-1000,t));
-  if(lastCopyKey<t&&pending<0)show('miss','Nur Strg – das C kam nicht an','Die Tastatur hat Strg geschickt, aber kein C. Finger daneben oder C-Taste hakt?',['bad','off','off'],'Tastatur','');
+  if(!S.miss)return;cnt.miss++;lastMiss=t;
+  addEv('miss','Nur Strg gedrückt – kein C/V','Finger daneben oder Taste hakt?',trace(t-1000,t));
+  if(lastCopyKey<t&&pending<0)flash('miss','Nur Strg – kein C/V angekommen','Finger daneben? Es ist nichts passiert');
+  counters();
+}
+
+// ---- Einfügen ----
+function onPasteKey(name,t){
+  aloneT=-1;
+  const what=summary(clip),sn=snippet(clip)&&clip.type!=='hidden'?` · „${snippet(clip)}“`:'',tr=trace(t-1500,t),ap=app;
+  if(pending>=0){cnt.fail++;flash('fail','Zu früh eingefügt!','Kopieren war noch nicht fertig – evtl. alter Inhalt');addEv('fail','Zu früh eingefügt in '+appName(ap),`${name} kam, bevor ${pName} fertig war${sn}`,tr)}
+  else if(failT>=0&&t-failT<OLD&&lastClip<failT){cnt.fail++;flash('fail','Alter Inhalt eingefügt!',`Dein letztes ${failName} hat nicht kopiert`);addEv('fail','Alter Inhalt eingefügt in '+appName(ap),'letztes Kopieren ging schief'+sn,tr)}
+  else if(t-lastMiss<OLD&&lastClip<lastMiss&&lastMiss>lastCopyKey){cnt.fail++;flash('fail','Alter Inhalt eingefügt!','Dein letzter Kopierversuch ging daneben');addEv('fail','Alter Inhalt eingefügt in '+appName(ap),'letzter Kopierversuch ging daneben'+sn,tr)}
+  else if(clip.type==='empty'){cnt.fail++;flash('fail','Zwischenablage ist leer',`${name} in ${appName(ap)} – nichts zum Einfügen`);addEv('fail','Nichts zum Einfügen',`${name} in ${appName(ap)} · Zwischenablage leer`,tr)}
+  else{cnt.paste++;flash('paste','Eingefügt in '+appName(ap),`${name} · ${what}`);addEv('paste','Eingefügt in '+appName(ap),what+sn,tr)}
   counters();
 }
 
@@ -303,9 +365,9 @@ setInterval(()=>{
     const w=t-pending;
     if(w>TIMEOUT){cnt.fail++;failT=pending;failName=pName;failApp=pApp;
       const tr=trace(pending-1500,pending+50);pending=-1;
-      show('fail','Nicht kopiert!',`${failName} kam an, aber ${failApp} hat nichts kopiert. War etwas markiert? Hängt das Programm?`,['ok','bad','bad'],'Tastatur','nach '+fmt(w)+' nichts');
-      failEv=addEv('fail',failName+' kam an – nichts kopiert',failApp+' hat nicht reagiert',tr);counters();
-    }else if(w>SLOW){$('dl').textContent='wartet seit '+fmt(w)+' …';$('n1').dataset.s='warn';$('n1').firstElementChild.textContent='!'}
+      flash('fail','Nicht kopiert!',`${failName} kam an, ${appName(failApp)} hat nichts kopiert – alter Inhalt bleibt`);
+      failEv=addEv('fail',failName+' kam an – nichts kopiert',appName(failApp)+' hat nicht reagiert (nichts markiert? hängt?)',tr);counters();
+    }else if(w>SLOW)$('detail').textContent=`${appName(pApp)} lässt auf sich warten … ${fmt(w)}`;
   }
   presses=presses.filter(p=>t-p.down<10000||p.up<0&&t-p.down<60000);
   let h;
@@ -317,6 +379,7 @@ setInterval(()=>{
       :'<em>⌨ Hier siehst du, was die Tastatur schickt (8 s)</em>';}
   if(h!==lastStrip){$('strip').innerHTML=h;lastStrip=h}
   $('ago').textContent=lastResult<0||pending>=0?'':'vor '+ago(t-lastResult);
+  clipHead();
 },50);
 
 // ---- echte Tasten und echtes Kopieren in dieser Seite ----
@@ -324,35 +387,40 @@ const NAMES={Control:'Strg',Shift:'⇧',Alt:'Alt',AltGraph:'AltGr',Meta:'Win',En
 const label=e=>NAMES[e.key]||(e.key.length===1?e.key.toUpperCase():e.key.slice(0,7));
 addEventListener('keydown',e=>{
   if(e.repeat)return;app='diese Seite';
-  const ctrlHeld=e.ctrlKey&&!e.altKey&&!(e.code==='Insert'&&e.shiftKey);
-  keyDown(e.code,label(e),e.timeStamp||now(),ctrlHeld);
+  const ctrlHeld=e.ctrlKey&&!e.altKey;
+  keyDown(e.code,label(e),e.timeStamp||now(),ctrlHeld,e.shiftKey);
   if(ctrlHeld&&COPY[e.code]&&$('mode').value==='hang'){const end=now()+1200;while(now()<end){}}
 },true);
 addEventListener('keyup',e=>keyUp(e.code,e.timeStamp||now()),true);
 addEventListener('blur',()=>{held.clear();ctrlDown=false;for(const k in open){open[k].up=now();delete open[k]}});
-const hasSel=()=>{const a=document.activeElement;
-  if(a&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT'))return a.selectionEnd>a.selectionStart;
-  return String(document.getSelection()).length>0};
+const selText=()=>{const a=document.activeElement;
+  if(a&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT'))return a.value.slice(a.selectionStart,a.selectionEnd);
+  return String(document.getSelection())};
 const onCopyEvt=e=>{const t=now();
   if($('mode').value==='block'){e.preventDefault();return}
-  if(!hasSel())return;
+  const s=selText();if(!s)return;
   if(pending<0)app='diese Seite';
-  onClip(t,'Text')};
+  onClip(t,{type:'text',text:s})};
 document.addEventListener('copy',onCopyEvt);document.addEventListener('cut',onCopyEvt);
 
 // ---- Beispiele ----
-const C=['ControlLeft','Strg'],K=['KeyC','C'];
-const d=(k,t)=>({t,a:'d',k}),u=(k,t)=>({t,a:'u',k}),cl=t=>({t,a:'c'});
+const C=['ControlLeft','Strg'],K=['KeyC','C'],V=['KeyV','V'];
+const d=(k,t)=>({t,a:'d',k}),u=(k,t)=>({t,a:'u',k}),cl=(t,c)=>({t,a:'c',c}),ap=(t,n)=>({t,a:'app',n});
+const T=s=>({type:'text',text:s});
+const copy=t0=>[d(C,t0),d(K,t0+140),u(K,t0+220),u(C,t0+290)];
+const paste=t0=>[d(C,t0),d(V,t0+130),u(V,t0+200),u(C,t0+260)];
+const OLDTXT=T('Hauptstraße 1, 84028 Landshut');
 const EX=[
- {n:'Alles gut',s:'Strg + C in Excel, nach 35 ms kopiert',k:'ok',app:'EXCEL',st:[d(C,0),d(K,140),cl(175),u(K,230),u(C,300)]},
- {n:'Programm hängt',s:'Taste kam an, Word braucht 1,4 s',k:'slow',app:'WINWORD',st:[d(C,0),d(K,140),u(K,220),u(C,280),cl(1540)]},
- {n:'Nichts markiert',s:'Taste kam an, Chrome kopiert nichts',k:'fail',app:'chrome',st:[d(C,0),d(K,140),u(K,220),u(C,290)]},
- {n:'Hing richtig',s:'Erst rot, nach 4 s kommt es doch noch',k:'slow',app:'SAP',st:[d(C,0),d(K,140),u(K,220),u(C,290),cl(4300)]},
- {n:'Mit der Maus',s:'Rechtsklick › Kopieren, ohne Tastatur',k:'mouse',app:'explorer',st:[cl(100)]},
- {n:'Strg zu früh los',s:'„Strg › C“ nacheinander statt gleichzeitig',k:'miss',app:'outlook',st:[d(C,0),u(C,160),d(K,260),u(K,330)]},
- {n:'Nur Strg',s:'Das C kam nie an – Finger daneben',k:'miss',app:'outlook',st:[d(C,0),u(C,190)]},
- {n:'Taste prellt',s:'C löst doppelt aus, nach 20 ms',k:'miss',app:'notepad',st:[d(C,0),d(K,140),cl(170),u(K,175),d(K,195),u(K,260),u(C,320)]},
- {n:'Gar nichts kommt an',s:'Strg lang gehalten, C kommt nie: Karte bleibt ruhig, nur die Spur zeigt Strg',k:'none',app:'EXCEL',st:[d(C,0),u(C,850)]}
+ {n:'Aus Excel kopieren',s:'Tabellenzeile mit Tabs – der Inhalt steht sofort unten',k:'ok',pre:OLDTXT,st:[ap(0,'EXCEL'),...copy(0),cl(175,T('4711\tPalette 3 von 5\tMi 14:00'))]},
+ {n:'In Word einfügen',s:'In Excel kopiert, mit Strg+V in Word eingefügt',k:'paste',pre:OLDTXT,st:[ap(0,'EXCEL'),...copy(0),cl(175,T('Abholung Mittwoch 14 Uhr')),ap(1300,'WINWORD'),...paste(1500)]},
+ {n:'Zu früh eingefügt',s:'SAP kopiert langsam, Strg+V kommt schon vorher',k:'fail',pre:OLDTXT,st:[ap(0,'SAP'),...copy(0),ap(400,'outlook'),...paste(500),cl(1700,T('Auftrag 450012345'))]},
+ {n:'Alter Inhalt eingefügt',s:'Strg+C ohne Markierung, dann Strg+V – es kommt das Alte',k:'fail',pre:OLDTXT,st:[ap(0,'chrome'),...copy(0),ap(3000,'outlook'),...paste(3200)]},
+ {n:'Strg zu früh los',s:'„Strg › C“ – nichts kopiert, danach Altes eingefügt',k:'miss',pre:OLDTXT,st:[ap(0,'chrome'),d(C,0),u(C,160),d(K,260),u(K,330),ap(1400,'WINWORD'),...paste(1600)]},
+ {n:'Leerzeichen am Ende',s:'Nummer aus dem Browser – mit Leerzeichen und Umbruch',k:'ok',pre:OLDTXT,st:[ap(0,'chrome'),...copy(0),cl(170,T('Bestellnummer 4711 \n'))]},
+ {n:'Screenshot kopiert',s:'Snipping Tool legt ein Bild ab – ohne Strg+C',k:'mouse',pre:OLDTXT,st:[ap(0,'SnippingTool'),cl(100,{type:'image'})]},
+ {n:'Dateien kopiert',s:'Zwei Dateien im Explorer mit Strg+C',k:'ok',pre:OLDTXT,st:[ap(0,'explorer'),...copy(0),cl(165,{type:'files',files:['C:\\Users\\Matthias\\Desktop\\Lieferschein_4711.pdf','C:\\Users\\Matthias\\Desktop\\Rechnung_4711.pdf']})]},
+ {n:'Passwort kopiert',s:'Aus dem Passwort-Manager – Inhalt bleibt verborgen',k:'ok',pre:OLDTXT,st:[ap(0,'KeePass'),...copy(0),cl(160,{type:'hidden'}),ap(1400,'chrome'),...paste(1600)]},
+ {n:'Nichts drin',s:'Strg+V bei leerer Zwischenablage',k:'fail',pre:{type:'empty'},st:[ap(0,'notepad'),...paste(0)]}
 ];
 let timers=[];
 $('ex').innerHTML=EX.map((x,i)=>`<button data-i="${i}" style="--d:${STR[x.k]}"><i></i><b>${esc(x.n)}</b><span>${esc(x.s)}</span></button>`).join('');
@@ -360,39 +428,41 @@ $('ex').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   const x=EX[+b.dataset.i];
   timers.forEach(clearTimeout);timers=[];
-  held.clear();ctrlDown=false;pending=-1;failEv=null;aloneT=-1;lastClip=-1e9;lastCtrlUp=-1e9;
-  for(const k in open)delete open[k];
-  for(const k in lastUp)delete lastUp[k];
-  presses=[];
+  held.clear();ctrlDown=false;pending=-1;failEv=null;failT=-1;aloneT=-1;lastClip=-1e9;lastCtrlUp=-1e9;lastMiss=-1e9;lastCopyKey=-1e9;
+  for(const k in open)delete open[k];for(const k in lastUp)delete lastUp[k];presses=[];
+  clip={...x.pre,owner:x.pre.type==='empty'?'':'outlook',t:x.pre.type==='empty'?null:now()-95000};renderClip();
+  flash('none','Bereit','Kopier etwas – unten siehst du immer, was drin ist');lastResult=-1;
   document.querySelectorAll('.ex button').forEach(q=>q.classList.toggle('on',q===b));
-  app=x.app;
-  for(const s of x.st)timers.push(setTimeout(()=>{app=x.app;const t=now();
-    if(s.a==='d')keyDown(s.k[0],s.k[1],t,ctrlDown);
+  for(const s of x.st)timers.push(setTimeout(()=>{const t=now();
+    if(s.a==='app')app=s.n;
+    else if(s.a==='d')keyDown(s.k[0],s.k[1],t,ctrlDown,false);
     else if(s.a==='u')keyUp(s.k[0],t);
-    else onClip(t,'Text');},s.t));
+    else onClip(t,s.c);},s.t));
   timers.push(setTimeout(()=>b.classList.remove('on'),Math.max(...x.st.map(s=>s.t))+3000));
   if(innerWidth<=900)$('win').scrollIntoView({behavior:'smooth',block:'start'});
 });
 
 // ---- Legende ----
 $('leg').innerHTML=[
- ['ok','Grün: Taste kam an, Programm hat sofort kopiert.'],
- ['slow','Orange: Taste kam an, aber das Programm hat getrödelt.'],
- ['fail','Rot: Taste kam an, das Programm hat nicht kopiert.'],
- ['mouse','Blau: Kopiert ohne Tastenkürzel, über Maus oder Menü.'],
- ['miss','Lila: Knapp daneben, Strg und C nicht gleichzeitig, oder eine Taste prellt.'],
- ['none','Gar kein Aufleuchten: Strg+C kam nie an. Die Tasten-Spur zeigt, was wirklich ankam: „Strg + C“ ist richtig, „Strg › C“ war nacheinander.']
+ ['ok','Grün: kopiert – unten steht sofort, was jetzt drin ist.'],
+ ['paste','Türkis: eingefügt – mit dem, was eingefügt wurde.'],
+ ['slow','Orange: kopiert, aber das Programm hat getrödelt.'],
+ ['fail','Rot: nicht kopiert, zu früh eingefügt oder alten Inhalt eingefügt.'],
+ ['mouse','Blau: kopiert ohne Tastenkürzel, über Maus, Menü oder Screenshot.'],
+ ['miss','Lila: knapp daneben, Strg und C/V nicht gleichzeitig.'],
+ ['slow','Orange markierte Zeichen im Inhalt: Leerzeichen (·), Tabs (→) oder Zeilenumbrüche (↵) am Rand – die stören beim Einfügen oft.']
 ].map(([k,t])=>`<li style="--d:${STR[k]}"><i></i><span>${t}</span></li>`).join('');
 
 // ---- Einstellungen ----
 $('gear').addEventListener('click',()=>{const m=$('menu');m.hidden=!m.hidden;$('gear').setAttribute('aria-expanded',String(!m.hidden))});
 document.addEventListener('click',e=>{if(!e.target.closest('#menu,#gear'))$('menu').hidden=true});
+$('oShow').addEventListener('change',e=>{S.show=e.target.checked;renderClip();save()});
 $('oTrace').addEventListener('change',e=>{S.trace=e.target.checked;if(!S.trace)presses=[];save()});
 $('oMiss').addEventListener('change',e=>{S.miss=e.target.checked;save()});
 $('oFade').addEventListener('change',e=>{S.fade=+e.target.value;save()});
-$('oClear').addEventListener('click',()=>{for(const k in cnt)cnt[k]=0;$('hist').innerHTML='<div class="none" id="none">Noch nichts passiert.</div>';presses=[];lastResult=-1;counters();
-  show('none','Bereit','Spiel ein Beispiel ab oder drück Strg+C. Bleibt alles ruhig, kam die Taste nicht an.',['off','off','off'],'Tastatur','');lastResult=-1});
-counters();
+$('oClear').addEventListener('click',()=>{for(const k in cnt)cnt[k]=0;$('hist').innerHTML='<div class="none" id="none">Noch nichts passiert.</div>';presses=[];counters();
+  flash('none','Bereit','Kopier etwas – unten siehst du immer, was drin ist');lastResult=-1});
+counters();renderClip();
 }
 </script>
 </body>

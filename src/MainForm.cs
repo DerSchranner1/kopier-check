@@ -874,8 +874,9 @@ namespace KopierCheck
             if (t.Length > 0 && t.Trim().Length == 0) { parts.Add("nur Leerzeichen!"); warn = true; }
             else
             {
-                if (t.EndsWith("\n") || t.EndsWith("\r")) { parts.Add("Zeilenumbruch am Ende"); warn = true; }
-                if (t.EndsWith(" ") || t.EndsWith("\t")) { parts.Add("Leerzeichen am Ende"); warn = true; }
+                string end = t.Substring(t.TrimEnd(' ', '\t', '\r', '\n').Length);
+                if (end.IndexOf('\n') >= 0 || end.IndexOf('\r') >= 0) { parts.Add("Zeilenumbruch am Ende"); warn = true; }
+                if (end.IndexOf(' ') >= 0 || end.IndexOf('\t') >= 0) { parts.Add("Leerzeichen am Ende"); warn = true; }
                 if (t.StartsWith(" ") || t.StartsWith("\t")) { parts.Add("Leerzeichen am Anfang"); warn = true; }
             }
             if (t.IndexOf('\t') >= 0) parts.Add("Tabs drin (Tabelle)");
