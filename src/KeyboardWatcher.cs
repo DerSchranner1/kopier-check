@@ -17,6 +17,7 @@ namespace KopierCheck
         const int VK_MENU = 0x12; // Alt (AltGr = Strg+Alt)
         const uint VK_C = 0x43;
         const uint VK_X = 0x58;
+        const uint VK_V = 0x56;
         const uint VK_INSERT = 0x2D;
         const uint VK_LCONTROL = 0xA2;
         const uint VK_RCONTROL = 0xA3;
@@ -24,8 +25,11 @@ namespace KopierCheck
         /// <summary>Kopier-Kürzel erkannt: Name, Vordergrundfenster, Zeitpunkt (Clock.Ms).</summary>
         public event Action<string, IntPtr, long> CopyKey;
 
-        /// <summary>C ohne Strg kurz nach dem Loslassen von Strg: Abstand in ms, Zeitpunkt.</summary>
-        public event Action<long, long> LateC;
+        /// <summary>Einfüge-Kürzel erkannt (Strg+V, Umschalt+Einfg): Name, Vordergrundfenster, Zeitpunkt.</summary>
+        public event Action<string, IntPtr, long> PasteKey;
+
+        /// <summary>C oder V ohne Strg kurz nach dem Loslassen von Strg: Buchstabe, Abstand in ms, Zeitpunkt.</summary>
+        public event Action<string, long, long> LateKey;
 
         /// <summary>Strg kurz alleine getippt (ohne andere Taste): Zeitpunkt.</summary>
         public event Action<long> CtrlAlone;
@@ -139,22 +143,33 @@ namespace KopierCheck
                 bool alt = Native.KeyIsDown(VK_MENU);
                 bool shift = Native.KeyIsDown(VK_SHIFT);
 
+                if (bounce) return; // prellende Taste nicht doppelt zählen
                 if (ctrl && !alt)
                 {
                     string name = null;
                     if (vk == VK_C) name = "Strg+C";
                     else if (vk == VK_X) name = "Strg+X";
                     else if (vk == VK_INSERT && !shift) name = "Strg+Einfg";
-                    if (name != null && !bounce) // prellende Taste nicht als zweites Strg+C zählen
+                    if (name != null)
                     {
                         var h = CopyKey;
                         if (h != null) h(name, Native.GetForegroundWindow(), now);
                     }
+                    else if (vk == VK_V)
+                    {
+                        var h = PasteKey;
+                        if (h != null) h("Strg+V", Native.GetForegroundWindow(), now);
+                    }
                 }
-                else if (!ctrl && !alt && vk == VK_C && now - lastCtrlUpMs < 400)
+                else if (!ctrl && !alt && shift && vk == VK_INSERT)
                 {
-                    var h = LateC;
-                    if (h != null) h(now - lastCtrlUpMs, now);
+                    var h = PasteKey;
+                    if (h != null) h("Umschalt+Einfg", Native.GetForegroundWindow(), now);
+                }
+                else if (!ctrl && !alt && (vk == VK_C || vk == VK_V) && now - lastCtrlUpMs < 400)
+                {
+                    var h = LateKey;
+                    if (h != null) h(vk == VK_C ? "C" : "V", now - lastCtrlUpMs, now);
                 }
             }
         }

@@ -98,6 +98,9 @@ namespace KopierCheck
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool SetProcessDPIAware();
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        public static extern uint RegisterClipboardFormat(string lpszFormat);
+
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         public static extern int GetKeyNameText(int lParam, StringBuilder lpString, int cchSize);
 

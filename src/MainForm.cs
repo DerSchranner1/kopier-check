@@ -1,17 +1,20 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Media;
-using System.Runtime.InteropServices;
 using System.Text;
-using System.Threading;
 using System.Windows.Forms;
 
 namespace KopierCheck
 {
+    /// <summary>
+    /// Copy-Paste-Begleiter: zeigt immer, was in der Zwischenablage ist,
+    /// leuchtet bei Strg+C / Strg+V auf und warnt, wenn alter Inhalt eingefügt wird.
+    /// </summary>
     internal sealed class MainForm : Form
     {
         // ---- Schwellen ---------------------------------------------------
@@ -19,51 +22,56 @@ namespace KopierCheck
         const int TimeoutMs = 2500;        // ab hier: nichts kopiert
         const int DebounceMs = 250;        // mehrere Updates pro Kopiervorgang zusammenfassen
         const int HoldMs = 900;            // so lange volle Farbe
-        const int CtrlAloneWaitMs = 450;   // kurz warten, ob doch noch ein C kommt
+        const int CtrlAloneWaitMs = 450;   // kurz warten, ob doch noch ein C/V kommt
         const int BounceMs = 30;           // Taste löst schneller wieder aus als ein Mensch kann
         const int KeepKeysMs = 10000;      // Tasten-Spur: danach aus dem RAM werfen
+        const int OldContentWindowMs = 60000;
+        const int MaxShownChars = 50000;
 
         const string Legend =
-            "So liest du Kopier-Check:\n\n" +
-            "Der Ablauf unter der Überschrift zeigt, wo es gehakt hat:\n" +
-            "   Tastatur  →  Programm  →  Zwischenablage\n\n" +
-            "✓ Grün – Taste kam an, Programm hat sofort kopiert.\n" +
-            "! Orange – Taste kam an, aber das Programm hat getrödelt (hing).\n" +
-            "✕ Rot – Taste kam an, aber das Programm hat NICHT kopiert\n" +
-            "      (nichts markiert, Programm hängt oder ignoriert Strg+C).\n" +
-            "✓ Blau – kopiert ohne Tastenkürzel (Maus, Menü, anderes Programm).\n" +
-            "~ Lila – knapp daneben: Strg zu früh losgelassen oder nur Strg gedrückt.\n\n" +
-            "Leuchtet gar nichts auf, kam Strg+C nie an.\n" +
-            "Dann schau in die Tasten-Spur darunter:\n" +
-            "   „Strg + C“ = beide gleichzeitig gehalten (richtig)\n" +
-            "   „Strg › C“ = nacheinander (Strg zu früh los)\n" +
-            "   rot umrandete Taste = hat doppelt ausgelöst (prellt)\n\n" +
-            "Die Tasten-Spur liegt nur im Arbeitsspeicher und ist nach 8 s weg.\n" +
-            "Nichts wird gespeichert oder verschickt.";
+            "Kopier-Check – dein Begleiter beim Kopieren und Einfügen\n\n" +
+            "„In der Zwischenablage“ zeigt immer, was gerade drin ist:\n" +
+            "Text, Bild oder Dateien – plus Hinweise wie „Leerzeichen am Ende“.\n\n" +
+            "Die Zeile oben leuchtet kurz auf:\n" +
+            "✓ Grün – kopiert\n" +
+            "↓ Türkis – eingefügt (Strg+V)\n" +
+            "! Orange – kopiert, aber das Programm hat getrödelt\n" +
+            "✕ Rot – nicht kopiert, oder du hast ALTEN Inhalt eingefügt\n" +
+            "✓ Blau – kopiert ohne Tastenkürzel (Maus/Menü)\n" +
+            "~ Lila – knapp daneben (Strg und C/V nicht gleichzeitig)\n\n" +
+            "Leuchtet gar nichts, kam die Taste nicht an. Die Tasten-Spur zeigt,\n" +
+            "was wirklich ankam: „Strg + C“ = richtig, „Strg › C“ = nacheinander.\n" +
+            "Die Tasten-Spur liegt nur im Arbeitsspeicher und ist nach 8 s weg.\n\n" +
+            "Nichts verlässt den PC. Gespeichert wird nur die Notiz.";
 
         // ---- UI ----------------------------------------------------------
         readonly float s;
         readonly TableLayoutPanel layout;
-        readonly VerdictView verdict;
+        readonly StatusView status;
         readonly KeyStripView strip;
+        readonly Label clipHeader;
+        readonly Panel clipFrame;
+        readonly TextBox clipText;
+        readonly PictureBox clipImage;
+        readonly Label clipHints;
         readonly Label historyHeader;
         readonly ListBox historyList;
         readonly Label notesHeader;
         readonly TextBox notes;
         readonly ContextMenuStrip menu;
-        readonly ToolStripMenuItem miTop, miCompact, miTrace, miPreview, miMiss, miSound;
+        readonly ToolStripMenuItem miTop, miTrace, miShow, miMiss, miSound;
         readonly List<ToolStripMenuItem> fadeItems = new List<ToolStripMenuItem>();
-        readonly System.Windows.Forms.Timer tick;
-        readonly System.Windows.Forms.Timer saveTimer;
+        readonly Timer tick;
+        readonly Timer saveTimer;
+        readonly Timer clipTimer;
         readonly ToolTip tip;
-        readonly Font histBold, histSmall, histMono;
-        readonly float[] normalRowHeights;
+        readonly Font histBold, histSmall, histMono, hintFont, hintBold;
+        readonly uint cfExclude, cfIgnore;
 
         // ---- Einstellungen -----------------------------------------------
         int fadeSeconds = 5;
-        int normalHeight;
 
-        // ---- Zustand -----------------------------------------------------
+        // ---- Zustand: Kopieren/Einfügen ----------------------------------
         long pendingKeyMs = -1;
         string pendingKeyName;
         string pendingApp;
@@ -73,16 +81,29 @@ namespace KopierCheck
         string failApp;
         long lastClipMs = -100000;
         long lastCopyKeyMs = -100000;
+        long lastMissMs = -100000;
         long ctrlAloneMs = -1;
+        CopyEvent snippetTarget;
 
+        // ---- Zustand: Inhalt der Zwischenablage --------------------------
+        string clipSummary = "leer";
+        string clipSnippet = "";
+        string clipOwner = "";
+        long clipTimeMs = -1;
+        bool clipEmpty = true;
+        bool clipHidden;
+        string clipStoredText;
+        string clipStoredHints = "";
+        bool clipStoredWarn;
+
+        // ---- Zustand: Anzeige --------------------------------------------
         Color flashColor = Palette.Note;
+        Kind flashKind = Kind.None;
         long flashStartMs = -100000;
         bool holdFlash;
-        Color currentBg = Color.Empty;
-        Color currentBorder = Color.Empty;
+        Color currentBg = Color.Empty, currentBorder = Color.Empty, currentFrame = Color.Empty;
         long lastResultMs = -1;
-
-        int cntOk, cntSlow, cntFail, cntMouse, cntMiss;
+        int cntCopy, cntPaste, cntFail, cntSlow, cntMiss;
 
         // Tasten-Spur – nur im Arbeitsspeicher
         readonly List<KeyHit> presses = new List<KeyHit>();
@@ -95,9 +116,7 @@ namespace KopierCheck
         bool clipboardOk;
         bool loading;
 
-        readonly string dataDir;
-        readonly string notesPath;
-        readonly string settingsPath;
+        readonly string dataDir, notesPath, settingsPath;
 
         public MainForm()
         {
@@ -105,6 +124,8 @@ namespace KopierCheck
             dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "KopierCheck");
             notesPath = Path.Combine(dataDir, "notiz.txt");
             settingsPath = Path.Combine(dataDir, "einstellungen.ini");
+            cfExclude = Native.RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
+            cfIgnore = Native.RegisterClipboardFormat("Clipboard Viewer Ignore");
 
             using (var g = Graphics.FromHwnd(IntPtr.Zero)) s = g.DpiX / 96f;
 
@@ -115,22 +136,23 @@ namespace KopierCheck
             ShowInTaskbar = true;
             TopMost = true;
             Font = new Font("Segoe UI", 9f);
-            MinimumSize = new Size(S(280), S(150));
+            MinimumSize = new Size(S(280), S(360));
             Padding = new Padding(S(4));
             BackColor = Palette.BorderRest;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
             tip = new ToolTip { AutoPopDelay = 30000, InitialDelay = 500 };
-            histBold = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+            histBold = new Font("Segoe UI", 9f, FontStyle.Bold);
             histSmall = new Font("Segoe UI", 8.5f);
             histMono = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+            hintFont = new Font("Segoe UI", 8.5f);
+            hintBold = new Font("Segoe UI", 8.5f, FontStyle.Bold);
 
             // ---- Menü -----------------------------------------------------
             menu = new ContextMenuStrip();
             miTop = CheckItem("Immer im Vordergrund", true, (o, e) => { TopMost = miTop.Checked; SaveSettings(); });
-            miCompact = CheckItem("Kompakt (Doppelklick auf die Karte)", false, (o, e) => { ApplyCompact(miCompact.Checked, true); SaveSettings(); });
+            miShow = CheckItem("Inhalt der Zwischenablage anzeigen", true, (o, e) => { ShowClip(); SaveSettings(); });
             miTrace = CheckItem("Tasten-Spur anzeigen (nur RAM)", true, (o, e) => { ApplyTrace(); SaveSettings(); });
-            miPreview = CheckItem("Textvorschau im Verlauf", false, (o, e) => SaveSettings());
             miMiss = CheckItem("Fehlgriffe melden (lila)", true, (o, e) => SaveSettings());
             miSound = CheckItem("Ton bei Problemen", false, (o, e) => SaveSettings());
             var miFade = new ToolStripMenuItem("Leuchtdauer");
@@ -143,10 +165,8 @@ namespace KopierCheck
                 miFade.DropDownItems.Add(it);
             }
             menu.Items.Add(miTop);
-            menu.Items.Add(miCompact);
-            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(miShow);
             menu.Items.Add(miTrace);
-            menu.Items.Add(miPreview);
             menu.Items.Add(miMiss);
             menu.Items.Add(miSound);
             menu.Items.Add(miFade);
@@ -162,25 +182,26 @@ namespace KopierCheck
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
-                RowCount = 6,
+                RowCount = 9,
                 Padding = new Padding(0),
                 Margin = new Padding(0),
                 BackColor = Palette.Note
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            normalRowHeights = new[] { 132 * s, 40 * s, 22 * s, 55f, 22 * s, 45f };
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, normalRowHeights[0]));  // Karte
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, normalRowHeights[1]));  // Tasten-Spur
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, normalRowHeights[2]));  // "Verlauf"
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, normalRowHeights[3]));   // Verlauf
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, normalRowHeights[4]));  // "Notizen"
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, normalRowHeights[5]));   // Notizen
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50 * s));   // 0 Status
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34 * s));   // 1 Tasten-Spur
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24 * s));   // 2 "In der Zwischenablage"
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 48f));       // 3 Inhalt
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 20 * s));   // 4 Hinweise
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24 * s));   // 5 "Verlauf"
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 30f));       // 6 Verlauf
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24 * s));   // 7 "Notizen"
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 22f));       // 8 Notizen
 
-            verdict = new VerdictView(s) { Dock = DockStyle.Fill, Margin = new Padding(0), ContextMenuStrip = menu };
-            verdict.SettingsButton.Click += (o, e) => menu.Show(verdict.SettingsButton, new Point(0, verdict.SettingsButton.Height));
-            verdict.DoubleClick += (o, e) => { miCompact.Checked = !miCompact.Checked; };
-            tip.SetToolTip(verdict, "Rechtsklick oder ⚙ = Einstellungen · Doppelklick = kompakt");
-            tip.SetToolTip(verdict.SettingsButton, "Einstellungen und Erklärung");
+            status = new StatusView(s) { Dock = DockStyle.Fill, Margin = new Padding(0), ContextMenuStrip = menu };
+            status.SettingsButton.Click += (o, e) => menu.Show(status.SettingsButton, new Point(0, status.SettingsButton.Height));
+            tip.SetToolTip(status, "Was gerade passiert ist · Rechtsklick oder ⚙ = Einstellungen");
+            tip.SetToolTip(status.SettingsButton, "Einstellungen und Erklärung");
 
             strip = new KeyStripView(s)
             {
@@ -193,6 +214,53 @@ namespace KopierCheck
             tip.SetToolTip(strip, "Was die Tastatur wirklich geschickt hat.\n" +
                                   "„Strg + C“ = gleichzeitig · „Strg › C“ = nacheinander · rot umrandet = doppelt ausgelöst\n" +
                                   "Nur im Arbeitsspeicher, nach 8 Sekunden weg.");
+
+            clipHeader = MakeHeader("In der Zwischenablage");
+            clipHeader.ContextMenuStrip = menu;
+
+            clipFrame = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(S(6), 0, S(6), 0),
+                Padding = new Padding(S(3)),
+                BackColor = Palette.FrameRest
+            };
+            clipText = new TextBox
+            {
+                Dock = DockStyle.Fill,
+                Multiline = true,
+                ReadOnly = true,
+                WordWrap = true,
+                ScrollBars = ScrollBars.Vertical,
+                BorderStyle = BorderStyle.None,
+                Font = new Font("Segoe UI", 10f),
+                ForeColor = Palette.Text
+            };
+            clipText.BackColor = Color.FromArgb(255, 254, 240); // nach ReadOnly setzen, sonst grau
+            clipText.KeyDown += (o, e) =>
+            {
+                if (e.Control && e.KeyCode == Keys.A) { clipText.SelectAll(); e.SuppressKeyPress = true; }
+            };
+            clipImage = new PictureBox
+            {
+                Dock = DockStyle.Fill,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = Color.FromArgb(255, 254, 240),
+                Visible = false
+            };
+            clipFrame.Controls.Add(clipImage);
+            clipFrame.Controls.Add(clipText);
+            tip.SetToolTip(clipText, "Genau das wird bei Strg+V eingefügt");
+
+            clipHints = new Label
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(S(8), 0, S(6), 0),
+                Font = hintFont,
+                ForeColor = Palette.SubText,
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true
+            };
 
             historyHeader = MakeHeader("Verlauf");
             historyHeader.ContextMenuStrip = menu;
@@ -207,7 +275,7 @@ namespace KopierCheck
                 IntegralHeight = false,
                 SelectionMode = SelectionMode.None,
                 DrawMode = DrawMode.OwnerDrawFixed,
-                ItemHeight = Math.Min(255, S(56)),
+                ItemHeight = Math.Min(255, S(52)),
                 ContextMenuStrip = menu
             };
             historyList.DrawItem += DrawHistoryItem;
@@ -225,39 +293,43 @@ namespace KopierCheck
                 ScrollBars = ScrollBars.Vertical,
                 BorderStyle = BorderStyle.None,
                 BackColor = Palette.Note,
-                Font = new Font("Segoe UI", 11f)
+                Font = new Font("Segoe UI", 10.5f)
             };
             notes.KeyDown += (o, e) =>
             {
                 if (e.Control && e.KeyCode == Keys.A) { notes.SelectAll(); e.SuppressKeyPress = true; }
             };
 
-            layout.Controls.Add(verdict, 0, 0);
+            layout.Controls.Add(status, 0, 0);
             layout.Controls.Add(strip, 0, 1);
-            layout.Controls.Add(historyHeader, 0, 2);
-            layout.Controls.Add(historyList, 0, 3);
-            layout.Controls.Add(notesHeader, 0, 4);
-            layout.Controls.Add(notes, 0, 5);
+            layout.Controls.Add(clipHeader, 0, 2);
+            layout.Controls.Add(clipFrame, 0, 3);
+            layout.Controls.Add(clipHints, 0, 4);
+            layout.Controls.Add(historyHeader, 0, 5);
+            layout.Controls.Add(historyList, 0, 6);
+            layout.Controls.Add(notesHeader, 0, 7);
+            layout.Controls.Add(notes, 0, 8);
             Controls.Add(layout);
 
             // Standardgröße/-position: unten rechts
             var wa = Screen.PrimaryScreen.WorkingArea;
-            Size = new Size(S(380), S(600));
+            Size = new Size(S(380), S(680));
             Location = new Point(wa.Right - Width - S(24), wa.Bottom - Height - S(24));
-            normalHeight = Height;
 
             LoadSettings();
             LoadNotes();
             UpdateFadeChecks();
             TopMost = miTop.Checked;
             ApplyTrace();
-            if (miCompact.Checked) ApplyCompact(true, false);
 
-            saveTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+            saveTimer = new Timer { Interval = 1000 };
             saveTimer.Tick += (o, e) => { saveTimer.Stop(); SaveNotes(); };
             notes.TextChanged += (o, e) => { if (!loading) { saveTimer.Stop(); saveTimer.Start(); } };
 
-            tick = new System.Windows.Forms.Timer { Interval = 40 };
+            clipTimer = new Timer { Interval = 60 };
+            clipTimer.Tick += (o, e) => { clipTimer.Stop(); ReadClip(); };
+
+            tick = new Timer { Interval = 40 };
             tick.Tick += OnTick;
 
             UpdateColor(Clock.Ms);
@@ -301,11 +373,16 @@ namespace KopierCheck
 
             watcher = new KeyboardWatcher();
             watcher.CopyKey += (name, hwnd, t) => Post(() => OnCopyKey(name, hwnd, t));
-            watcher.LateC += (gap, t) => Post(() => OnLateC(gap, t));
+            watcher.PasteKey += (name, hwnd, t) => Post(() => OnPasteKey(name, hwnd, t));
+            watcher.LateKey += (key, gap, t) => Post(() => OnLateKey(key, gap, t));
             watcher.CtrlAlone += t => Post(() => { if (pendingKeyMs < 0) ctrlAloneMs = t; });
             watcher.KeyRaw += (vk, scan, flags, down, t) => Post(() => OnKeyRaw(vk, scan, flags, down, t));
             hookOk = watcher.Start();
 
+            ReadClip();
+            clipOwner = "";  // Herkunft des schon vorhandenen Inhalts unbekannt
+            clipTimeMs = -1;
+            UpdateClipHeader(Clock.Ms);
             ShowIdle();
             tick.Start();
         }
@@ -335,7 +412,6 @@ namespace KopierCheck
         protected override void OnResizeEnd(EventArgs e)
         {
             base.OnResizeEnd(e);
-            if (!miCompact.Checked) normalHeight = Height;
             SaveSettings();
         }
 
@@ -377,7 +453,7 @@ namespace KopierCheck
                     Label = Native.KeyName(vk, scan, flags),
                     DownMs = t,
                     IsCtrl = vk == 0xA2 || vk == 0xA3 || vk == 0x11,
-                    IsCopy = vk == 0x43 || vk == 0x58 || vk == 0x2D
+                    IsCopy = vk == 0x43 || vk == 0x58 || vk == 0x2D || vk == 0x56
                 };
                 long lastUp;
                 if (lastUpByVk.TryGetValue(vk, out lastUp) && t - lastUp < BounceMs) p.Bounce = true;
@@ -409,6 +485,8 @@ namespace KopierCheck
         void ApplyTrace()
         {
             strip.TraceOn = miTrace.Checked;
+            strip.Visible = miTrace.Checked;
+            layout.RowStyles[1].Height = miTrace.Checked ? 34 * s : 0;
             if (!miTrace.Checked)
             {
                 presses.Clear();
@@ -418,7 +496,6 @@ namespace KopierCheck
             strip.Invalidate();
         }
 
-        /// <summary>Kurze Tastenfolge rund um ein Ereignis, z. B. "Strg + C" oder "Strg › C".</summary>
         string BuildTrace(long from, long to)
         {
             if (!miTrace.Checked) return null;
@@ -438,7 +515,7 @@ namespace KopierCheck
         }
 
         // ================================================================
-        //  Ereignisse
+        //  Kopieren
         // ================================================================
 
         void OnCopyKey(string name, IntPtr hwnd, long t)
@@ -447,27 +524,28 @@ namespace KopierCheck
             pendingKeyName = name;
             pendingApp = Native.ProcessNameOf(hwnd);
             failEvent = null;
-            failKeyMs = -1;
             lastCopyKeyMs = t;
             ctrlAloneMs = -1;
-            ShowVerdict(Kind.Pending, name + " ist angekommen",
-                "Warte, ob " + AppName(pendingApp) + " etwas in die Zwischenablage legt …",
-                Stage.Ok, Stage.Wait, Stage.Off, "Tastatur", "", true);
+            Flash(Kind.Pending, name + " angekommen …", "warte, ob " + AppName(pendingApp) + " kopiert", true);
         }
 
         void OnClipboardUpdate()
         {
             long now = Clock.Ms;
+            clipTimer.Stop();
+            clipTimer.Start(); // Inhalt kurz danach lesen (Quelle schreibt evtl. noch)
+
             if (now - lastClipMs < DebounceMs)
             {
                 lastClipMs = now; // gehört noch zum selben Kopiervorgang
                 return;
             }
             lastClipMs = now;
+            clipTimeMs = now;
 
             string owner = Native.ProcessNameOf(Native.GetClipboardOwner());
-            string kind = ClipKind();
-            CopyEvent ev = null;
+            clipOwner = owner;
+            CopyEvent ev;
 
             if (pendingKeyMs >= 0)
             {
@@ -476,79 +554,58 @@ namespace KopierCheck
                 string app = pendingApp;
                 string trace = BuildTrace(pendingKeyMs - 1500, pendingKeyMs + 50);
                 pendingKeyMs = -1;
+                if (app != "?") clipOwner = app;
+                cntCopy++;
 
                 if (d <= SlowThresholdMs)
                 {
-                    cntOk++;
-                    ShowVerdict(Kind.Ok, "Kopiert ✓",
-                        name + " kam an und " + AppName(app) + " hat sofort kopiert (" + kind + ").",
-                        Stage.Ok, Stage.Ok, Stage.Ok, "Tastatur", d + " ms", false);
-                    ev = AddEvent(Kind.Ok, "Kopiert mit " + name, app + " · " + d + " ms · " + kind, trace);
+                    Flash(Kind.Ok, "Kopiert aus " + AppName(app), name + " → sofort kopiert (" + d + " ms)", false);
+                    ev = AddEvent(Kind.Ok, "Kopiert aus " + AppName(app), name + " · " + d + " ms", trace);
                 }
                 else
                 {
                     cntSlow++;
-                    ShowVerdict(Kind.Slow, "Kopiert – aber langsam",
-                        name + " kam sofort an, aber " + AppName(app) + " hat " + FormatMs(d) +
-                        " gebraucht. Das Programm hat kurz gehangen, nicht die Tastatur.",
-                        Stage.Ok, Stage.Warn, Stage.Ok, "Tastatur", FormatMs(d), false);
-                    ev = AddEvent(Kind.Slow, "Kopiert, aber " + FormatMs(d) + " gedauert", app + " hing · " + kind, trace);
+                    Flash(Kind.Slow, "Kopiert – aber langsam", AppName(app) + " brauchte " + FormatMs(d) + " – Programm hing", false);
+                    ev = AddEvent(Kind.Slow, "Kopiert aus " + AppName(app) + " – " + FormatMs(d) + " gedauert", name + " · Programm hing", trace);
                 }
             }
             else if (failEvent != null && now - failKeyMs < 30000)
             {
-                // War schon "nicht kopiert" – kam doch noch: Programm hing richtig
                 long d = now - failKeyMs;
                 if (cntFail > 0) cntFail--;
+                cntCopy++;
                 cntSlow++;
-                ShowVerdict(Kind.Slow, "Doch noch kopiert – sehr spät",
-                    AppName(failApp) + " hat erst nach " + FormatMs(d) + " kopiert. Das Programm hing, die Tastatur war okay.",
-                    Stage.Ok, Stage.Warn, Stage.Ok, "Tastatur", FormatMs(d), false);
+                if (failApp != "?") clipOwner = failApp;
+                Flash(Kind.Slow, "Doch noch kopiert – sehr spät", AppName(failApp) + " hing " + FormatMs(d), false);
                 failEvent.Kind = Kind.Slow;
-                failEvent.Headline = failKeyName + ": erst nach " + FormatMs(d) + " kopiert";
-                failEvent.Meta = failApp + " hing richtig · " + kind;
+                failEvent.Headline = "Kopiert aus " + AppName(failApp) + " – erst nach " + FormatMs(d);
+                failEvent.Meta = failKeyName + " · Programm hing richtig";
                 ev = failEvent;
                 failEvent = null;
                 historyList.Invalidate();
             }
             else
             {
-                cntMouse++;
-                ShowVerdict(Kind.Mouse, "Kopiert ohne Tastenkürzel",
-                    "Über Maus, Menü oder ein Programm (" + owner + "). Mit Strg+C hatte das nichts zu tun.",
-                    Stage.Info, Stage.Ok, Stage.Ok, "Maus / Menü", "", false);
-                ev = AddEvent(Kind.Mouse, "Kopiert ohne Strg+C", "von " + owner + " · " + kind, null);
+                cntCopy++;
+                Flash(Kind.Mouse, "Kopiert (ohne Strg+C)", "über Maus/Menü · von " + owner, false);
+                ev = AddEvent(Kind.Mouse, "Kopiert ohne Strg+C", "von " + owner, null);
             }
 
+            snippetTarget = ev; // Inhalt wird nach dem Lesen angehängt
             UpdateCounters();
-
-            if (ev != null && miPreview.Checked && kind == "Text")
-            {
-                var target = ev;
-                Post(() =>
-                {
-                    string p = ReadTextPreview();
-                    if (p != null)
-                    {
-                        target.Meta += " · " + p;
-                        historyList.Invalidate();
-                    }
-                });
-            }
         }
 
-        void OnLateC(long gap, long t)
+        void OnLateKey(string key, long gap, long t)
         {
-            ctrlAloneMs = -1; // gehört zum selben Fehlgriff
+            ctrlAloneMs = -1;
             if (!miMiss.Checked) return;
             cntMiss++;
-            string trace = BuildTrace(t - 1200, t);
-            AddEvent(Kind.Miss, "Knapp daneben: Strg zu früh losgelassen", "C kam " + gap + " ms nach Strg", trace);
+            lastMissMs = t;
+            string what = key == "C" ? "nichts kopiert" : "nichts eingefügt";
+            AddEvent(Kind.Miss, "Knapp daneben: Strg zu früh losgelassen", key + " kam " + gap + " ms nach Strg – " + what, BuildTrace(t - 1200, t));
             if (pendingKeyMs < 0)
             {
-                ShowVerdict(Kind.Miss, "Knapp daneben",
-                    "Du hast Strg schon " + gap + " ms vor dem C losgelassen. Beide gleichzeitig halten.",
-                    Stage.Bad, Stage.Off, Stage.Off, "Tastatur", "", false);
+                Flash(Kind.Miss, "Knapp daneben – " + what, "Strg " + gap + " ms vor dem " + key + " losgelassen", false);
                 Beep();
             }
             UpdateCounters();
@@ -558,17 +615,68 @@ namespace KopierCheck
         {
             if (!miMiss.Checked) return;
             cntMiss++;
-            AddEvent(Kind.Miss, "Nur Strg gedrückt – C kam nicht an", "Finger daneben oder Taste hakt?", BuildTrace(t - 1000, t));
-            // Wurde inzwischen richtig Strg+C gedrückt? Dann nur im Verlauf.
+            lastMissMs = t;
+            AddEvent(Kind.Miss, "Nur Strg gedrückt – kein C/V", "Finger daneben oder Taste hakt?", BuildTrace(t - 1000, t));
             if (lastCopyKeyMs < t && pendingKeyMs < 0)
             {
-                ShowVerdict(Kind.Miss, "Nur Strg – das C kam nicht an",
-                    "Die Tastatur hat Strg geschickt, aber kein C. Finger daneben oder C-Taste hakt?",
-                    Stage.Bad, Stage.Off, Stage.Off, "Tastatur", "", false);
+                Flash(Kind.Miss, "Nur Strg – kein C/V angekommen", "Finger daneben? Es ist nichts passiert", false);
                 Beep();
             }
             UpdateCounters();
         }
+
+        // ================================================================
+        //  Einfügen
+        // ================================================================
+
+        void OnPasteKey(string name, IntPtr hwnd, long t)
+        {
+            string app = Native.ProcessNameOf(hwnd);
+            ctrlAloneMs = -1;
+            string what = clipHidden ? "verborgener Inhalt" : clipSummary;
+            string snip = clipHidden || string.IsNullOrEmpty(clipSnippet) ? "" : " · „" + clipSnippet + "“";
+            string trace = BuildTrace(t - 1500, t);
+
+            if (pendingKeyMs >= 0)
+            {
+                cntFail++;
+                Flash(Kind.Fail, "Zu früh eingefügt!", "Kopieren war noch nicht fertig – evtl. alter Inhalt", false);
+                AddEvent(Kind.Fail, "Zu früh eingefügt in " + AppName(app), name + " kam, bevor " + pendingKeyName + " fertig war" + snip, trace);
+                Beep();
+            }
+            else if (failKeyMs >= 0 && t - failKeyMs < OldContentWindowMs && lastClipMs < failKeyMs)
+            {
+                cntFail++;
+                Flash(Kind.Fail, "Alter Inhalt eingefügt!", "Dein letztes " + failKeyName + " hat nicht kopiert", false);
+                AddEvent(Kind.Fail, "Alter Inhalt eingefügt in " + AppName(app), "letztes Kopieren ging schief" + snip, trace);
+                Beep();
+            }
+            else if (t - lastMissMs < OldContentWindowMs && lastClipMs < lastMissMs && lastMissMs > lastCopyKeyMs)
+            {
+                cntFail++;
+                Flash(Kind.Fail, "Alter Inhalt eingefügt!", "Dein letzter Kopierversuch ging daneben", false);
+                AddEvent(Kind.Fail, "Alter Inhalt eingefügt in " + AppName(app), "letzter Kopierversuch ging daneben" + snip, trace);
+                Beep();
+            }
+            else if (clipEmpty)
+            {
+                cntFail++;
+                Flash(Kind.Fail, "Zwischenablage ist leer", name + " in " + AppName(app) + " – nichts zum Einfügen", false);
+                AddEvent(Kind.Fail, "Nichts zum Einfügen", name + " in " + AppName(app) + " · Zwischenablage leer", trace);
+                Beep();
+            }
+            else
+            {
+                cntPaste++;
+                Flash(Kind.Paste, "Eingefügt in " + AppName(app), name + " · " + what, false);
+                AddEvent(Kind.Paste, "Eingefügt in " + AppName(app), what + snip, trace);
+            }
+            UpdateCounters();
+        }
+
+        // ================================================================
+        //  Takt
+        // ================================================================
 
         void OnTick(object sender, EventArgs e)
         {
@@ -592,23 +700,19 @@ namespace KopierCheck
                     failApp = pendingApp;
                     string trace = BuildTrace(pendingKeyMs - 1500, pendingKeyMs + 50);
                     pendingKeyMs = -1;
-                    ShowVerdict(Kind.Fail, "Nicht kopiert!",
-                        failKeyName + " kam an, aber " + AppName(failApp) + " hat nichts kopiert. " +
-                        "War etwas markiert? Hängt das Programm?",
-                        Stage.Ok, Stage.Bad, Stage.Bad, "Tastatur", "nach " + FormatMs(waited) + " nichts", false);
-                    failEvent = AddEvent(Kind.Fail, failKeyName + " kam an – nichts kopiert", failApp + " hat nicht reagiert", trace);
+                    Flash(Kind.Fail, "Nicht kopiert!", failKeyName + " kam an, " + AppName(failApp) + " hat nichts kopiert – alter Inhalt bleibt", false);
+                    failEvent = AddEvent(Kind.Fail, failKeyName + " kam an – nichts kopiert",
+                        AppName(failApp) + " hat nicht reagiert (nichts markiert? hängt?)", trace);
                     UpdateCounters();
                     Beep();
                 }
                 else if (waited > SlowThresholdMs)
                 {
-                    verdict.DelayText = "wartet seit " + waited + " ms …";
-                    verdict.AppStage = Stage.Warn;
-                    verdict.Invalidate();
+                    status.Detail = AppName(pendingApp) + " lässt auf sich warten … " + waited + " ms";
+                    status.Invalidate();
                 }
             }
 
-            // Tasten-Spur aufräumen (RAM leeren) und neu zeichnen
             while (presses.Count > 0 && now - presses[0].DownMs > KeepKeysMs && (presses[0].UpMs >= 0 || now - presses[0].DownMs > 60000))
             {
                 presses.RemoveAt(0);
@@ -620,26 +724,172 @@ namespace KopierCheck
                 stripDirty = false;
             }
 
-            verdict.SetAgo(lastResultMs < 0 || pendingKeyMs >= 0 ? "" : "vor " + Ago(now - lastResultMs));
+            status.SetAgo(lastResultMs < 0 || pendingKeyMs >= 0 ? "" : "vor " + Ago(now - lastResultMs));
+            UpdateClipHeader(now);
             UpdateColor(now);
+        }
+
+        // ================================================================
+        //  Inhalt der Zwischenablage (nur lesen, nur lokal)
+        // ================================================================
+
+        void ReadClip()
+        {
+            string summary = "leer", snippet = "", hints = "";
+            string text = null;
+            Image img = null;
+            bool warn = false, hidden = false, empty = false, locked = false;
+
+            try
+            {
+                hidden = (cfExclude != 0 && Native.IsClipboardFormatAvailable(cfExclude)) ||
+                         (cfIgnore != 0 && Native.IsClipboardFormatAvailable(cfIgnore));
+
+                if (Native.CountClipboardFormats() == 0)
+                {
+                    empty = true;
+                }
+                else if (Clipboard.ContainsFileDropList())
+                {
+                    StringCollection files = Clipboard.GetFileDropList();
+                    summary = files.Count == 1 ? "1 Datei" : files.Count + " Dateien";
+                    var sb = new StringBuilder();
+                    foreach (string f in files) sb.AppendLine(f);
+                    text = sb.ToString();
+                    snippet = files.Count > 0 ? Path.GetFileName(files[0]) + (files.Count > 1 ? " …" : "") : "";
+                    hints = "Dateien – Strg+V im Explorer kopiert sie dorthin";
+                }
+                else if (Clipboard.ContainsText())
+                {
+                    string t = Clipboard.GetText();
+                    summary = "Text, " + t.Length + " Zeichen";
+                    text = t.Length > MaxShownChars ? t.Substring(0, MaxShownChars) + "\r\n… (gekürzt)" : t;
+                    snippet = Snippet(t);
+                    hints = TextHints(t, out warn);
+                }
+                else if (Clipboard.ContainsImage())
+                {
+                    img = Clipboard.GetImage();
+                    summary = img != null ? "Bild, " + img.Width + " × " + img.Height + " px" : "Bild";
+                    hints = "Bild – einfügen geht nur, wo Bilder erlaubt sind";
+                }
+                else
+                {
+                    IDataObject data = Clipboard.GetDataObject();
+                    string[] fmts = data != null ? data.GetFormats() : new string[0];
+                    summary = "anderes Format";
+                    text = fmts.Length > 0 ? "Formate:\r\n" + string.Join("\r\n", fmts) : "";
+                    hints = "Kein Text, kein Bild – das versteht nur das Ursprungsprogramm";
+                }
+            }
+            catch
+            {
+                locked = true;
+                summary = "gerade gesperrt";
+                text = "(Die Zwischenablage ist gerade von einem anderen Programm belegt – versuche es gleich nochmal.)";
+            }
+
+            clipSummary = summary;
+            clipSnippet = hidden ? "" : snippet;
+            clipEmpty = empty;
+            clipHidden = hidden;
+
+            if (locked)
+            {
+                clipTimer.Interval = 300;
+                clipTimer.Start(); // gleich nochmal versuchen
+            }
+            else
+            {
+                clipTimer.Interval = 60;
+            }
+
+            Image old = clipImage.Image;
+            clipImage.Image = img;
+            if (old != null && old != img) old.Dispose();
+            clipStoredText = text;
+            clipStoredHints = hints;
+            clipStoredWarn = warn;
+            ShowClip();
+
+            if (snippetTarget != null && !locked)
+            {
+                string add = hidden ? "verborgen (Passwort-Manager)" : summary + (snippet.Length > 0 ? " · „" + snippet + "“" : "");
+                snippetTarget.Meta += " · " + add;
+                snippetTarget = null;
+                historyList.Invalidate();
+            }
+            UpdateClipHeader(Clock.Ms);
+        }
+
+        void ShowClip()
+        {
+            bool show = miShow.Checked && !clipHidden;
+            bool isImage = show && clipImage.Image != null;
+            clipImage.Visible = isImage;
+            clipText.Visible = !isImage;
+
+            string txt;
+            if (clipHidden) txt = "Vom Passwort-Manager kopiert – der Inhalt wird absichtlich nicht angezeigt.";
+            else if (!miShow.Checked) txt = "Inhalt ausgeblendet (⚙ → „Inhalt der Zwischenablage anzeigen“).";
+            else if (clipEmpty) txt = "Die Zwischenablage ist leer – Strg+V würde nichts einfügen.";
+            else txt = clipStoredText ?? "";
+            if (!isImage && clipText.Text != txt) clipText.Text = txt;
+
+            bool warn = clipStoredWarn && !clipHidden;
+            clipHints.Text = clipHidden ? "verborgen" : clipStoredHints;
+            clipHints.ForeColor = warn ? Color.FromArgb(170, 80, 10) : Palette.SubText;
+            clipHints.Font = warn ? hintBold : hintFont;
+        }
+
+        void UpdateClipHeader(long now)
+        {
+            string h = "In der Zwischenablage:  " + (clipHidden ? "verborgen" : clipSummary);
+            if (!clipEmpty && !string.IsNullOrEmpty(clipOwner) && clipOwner != "?") h += "  ·  aus " + clipOwner;
+            if (clipTimeMs >= 0) h += "  ·  vor " + Ago(now - clipTimeMs);
+            if (clipHeader.Text != h) clipHeader.Text = h;
+        }
+
+        static string Snippet(string t)
+        {
+            var sb = new StringBuilder();
+            foreach (char ch in t)
+            {
+                if (sb.Length >= 40) break;
+                sb.Append(char.IsControl(ch) ? ' ' : ch);
+            }
+            string r = sb.ToString().Trim();
+            return t.Length > 40 ? r + "…" : r;
+        }
+
+        /// <summary>Typische Copy-Paste-Stolperfallen sichtbar machen.</summary>
+        static string TextHints(string t, out bool warn)
+        {
+            warn = false;
+            var parts = new List<string>();
+            int lines = 1;
+            foreach (char ch in t) if (ch == '\n') lines++;
+            if (t.EndsWith("\n")) lines--;
+            parts.Add(lines == 1 ? "1 Zeile" : lines + " Zeilen");
+            if (t.Length > 0 && t.Trim().Length == 0) { parts.Add("nur Leerzeichen!"); warn = true; }
+            else
+            {
+                if (t.EndsWith("\n") || t.EndsWith("\r")) { parts.Add("Zeilenumbruch am Ende"); warn = true; }
+                if (t.EndsWith(" ") || t.EndsWith("\t")) { parts.Add("Leerzeichen am Ende"); warn = true; }
+                if (t.StartsWith(" ") || t.StartsWith("\t")) { parts.Add("Leerzeichen am Anfang"); warn = true; }
+            }
+            if (t.IndexOf('\t') >= 0) parts.Add("Tabs drin (Tabelle)");
+            return string.Join("  ·  ", parts);
         }
 
         // ================================================================
         //  Anzeige
         // ================================================================
 
-        void ShowVerdict(Kind k, string head, string detail, Stage key, Stage app, Stage clip, string keyLabel, string delay, bool hold)
+        void Flash(Kind k, string head, string detail, bool hold)
         {
-            verdict.Kind = k;
-            verdict.Headline = head;
-            verdict.Detail = detail;
-            verdict.KeyStage = key;
-            verdict.AppStage = app;
-            verdict.ClipStage = clip;
-            verdict.KeyLabel = keyLabel;
-            verdict.DelayText = delay;
-            verdict.Invalidate();
-
+            status.Set(k, head, detail);
+            flashKind = k;
             flashColor = Palette.For(k);
             flashStartMs = Clock.Ms;
             holdFlash = hold;
@@ -651,28 +901,18 @@ namespace KopierCheck
         {
             if (!clipboardOk)
             {
-                ShowVerdict(Kind.Fail, "Zwischenablage nicht erreichbar",
-                    "Windows lässt Kopier-Check die Zwischenablage nicht beobachten.",
-                    Stage.Off, Stage.Off, Stage.Bad, "Tastatur", "", false);
+                Flash(Kind.Fail, "Zwischenablage nicht erreichbar", "Windows lässt Kopier-Check nicht zuschauen", false);
                 lastResultMs = -1;
                 return;
             }
             if (watcher != null && !hookOk)
             {
-                ShowVerdict(Kind.Slow, "Tastatur wird nicht beobachtet",
-                    "Kopieren wird erkannt, aber nicht, ob Strg+C ankam. Evtl. blockiert ein Virenscanner.",
-                    Stage.Bad, Stage.Off, Stage.Off, "Tastatur", "", false);
+                Flash(Kind.Slow, "Tastatur wird nicht beobachtet", "Inhalt wird angezeigt, Strg+C/V aber nicht erkannt", false);
                 lastResultMs = -1;
                 return;
             }
-            verdict.Kind = Kind.None;
-            verdict.Headline = "Bereit";
-            verdict.Detail = "Drück irgendwo Strg+C. Bleibt alles ruhig, kam die Taste nicht an – " +
-                             "unten siehst du, was die Tastatur wirklich geschickt hat.";
-            verdict.KeyStage = verdict.AppStage = verdict.ClipStage = Stage.Off;
-            verdict.KeyLabel = "Tastatur";
-            verdict.DelayText = "";
-            verdict.Invalidate();
+            status.Set(Kind.None, "Bereit", "Kopier etwas – unten siehst du immer, was drin ist");
+            flashKind = Kind.None;
             flashColor = Palette.Note;
             holdFlash = false;
             lastResultMs = -1;
@@ -680,7 +920,6 @@ namespace KopierCheck
 
         void UpdateColor(long now)
         {
-            // t = 0 → volle Farbe, t = 1 → Ruhezustand
             double t;
             if (holdFlash) t = 0;
             else
@@ -692,21 +931,27 @@ namespace KopierCheck
                 else t = (el - HoldMs) / fade;
             }
 
-            // Die Karte behält einen leichten Farbton, damit man das letzte Ergebnis noch erkennt.
-            Color restCard = verdict.Kind == Kind.None ? Color.FromArgb(255, 251, 215) : Palette.Lerp(flashColor, Color.FromArgb(255, 251, 215), 0.78);
+            Color restCard = flashKind == Kind.None ? Color.FromArgb(255, 251, 215) : Palette.Lerp(flashColor, Color.FromArgb(255, 251, 215), 0.78);
+            Color strong = flashKind == Kind.None ? Palette.BorderRest : Palette.Strong(flashColor);
             Color bg = Palette.Lerp(flashColor, restCard, t);
-            Color border = Palette.Lerp(verdict.Kind == Kind.None ? Palette.BorderRest : Palette.Strong(flashColor), Palette.BorderRest, t);
+            Color border = Palette.Lerp(strong, Palette.BorderRest, t);
+            Color frame = Palette.Lerp(flashKind == Kind.None ? Palette.FrameRest : flashColor, Palette.FrameRest, t);
 
             if (bg.ToArgb() != currentBg.ToArgb())
             {
                 currentBg = bg;
-                verdict.BackColor = bg;
-                verdict.SettingsButton.FlatAppearance.MouseOverBackColor = Palette.Lerp(bg, Color.Black, 0.08);
+                status.BackColor = bg;
+                status.SettingsButton.FlatAppearance.MouseOverBackColor = Palette.Lerp(bg, Color.Black, 0.08);
             }
             if (border.ToArgb() != currentBorder.ToArgb())
             {
                 currentBorder = border;
                 BackColor = border;
+            }
+            if (frame.ToArgb() != currentFrame.ToArgb())
+            {
+                currentFrame = frame;
+                clipFrame.BackColor = frame;
             }
         }
 
@@ -720,8 +965,8 @@ namespace KopierCheck
 
         void UpdateCounters()
         {
-            historyHeader.Text = "Verlauf     ✓ " + cntOk + "    ! " + cntSlow + "    ✕ " + cntFail +
-                                 "    Maus " + cntMouse + "    ~ " + cntMiss;
+            historyHeader.Text = "Verlauf     ✓ kopiert " + cntCopy + "    ↓ eingefügt " + cntPaste +
+                                 "    ✕ " + cntFail + "    ~ " + cntMiss;
         }
 
         void DrawHistoryItem(object sender, DrawItemEventArgs e)
@@ -745,58 +990,27 @@ namespace KopierCheck
             var flags = TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
 
             TextRenderer.DrawText(g, Palette.Symbol(ev.Kind) + "  " + ev.Headline, histBold,
-                new Rectangle(x, card.Y + S(2), w, S(18)), Palette.Text, cardBg, flags);
+                new Rectangle(x, card.Y + S(1), w, S(17)), Palette.Text, cardBg, flags);
             TextRenderer.DrawText(g, ev.When.ToString("HH:mm:ss", CultureInfo.InvariantCulture) + "  ·  " + ev.Meta, histSmall,
-                new Rectangle(x, card.Y + S(19), w, S(16)), Palette.SubText, cardBg, flags);
+                new Rectangle(x, card.Y + S(17), w, S(15)), Palette.SubText, cardBg, flags);
             if (!string.IsNullOrEmpty(ev.Trace))
                 TextRenderer.DrawText(g, "⌨  " + ev.Trace, histMono,
-                    new Rectangle(x, card.Y + S(35), w, S(16)), Color.FromArgb(70, 70, 110), cardBg, flags);
+                    new Rectangle(x, card.Y + S(32), w, S(15)), Color.FromArgb(70, 70, 110), cardBg, flags);
         }
 
         void ResetAll()
         {
-            cntOk = cntSlow = cntFail = cntMouse = cntMiss = 0;
+            cntCopy = cntPaste = cntFail = cntSlow = cntMiss = 0;
             historyList.Items.Clear();
             presses.Clear();
             openByVk.Clear();
             lastUpByVk.Clear();
             failEvent = null;
+            failKeyMs = -1;
+            lastMissMs = -100000;
             UpdateCounters();
             ShowIdle();
             strip.Invalidate();
-        }
-
-        void ApplyCompact(bool compact, bool resize)
-        {
-            for (int i = 2; i <= 5; i++)
-            {
-                RowStyle rs = layout.RowStyles[i];
-                if (compact)
-                {
-                    rs.SizeType = SizeType.Absolute;
-                    rs.Height = 0;
-                }
-                else
-                {
-                    rs.SizeType = i == 3 || i == 5 ? SizeType.Percent : SizeType.Absolute;
-                    rs.Height = normalRowHeights[i];
-                }
-            }
-            historyHeader.Visible = historyList.Visible = notesHeader.Visible = notes.Visible = !compact;
-
-            if (resize)
-            {
-                if (compact)
-                {
-                    normalHeight = Height;
-                    int chrome = Height - ClientSize.Height + Padding.Vertical;
-                    Height = chrome + (int)(normalRowHeights[0] + normalRowHeights[1]) + S(2);
-                }
-                else
-                {
-                    Height = Math.Max(normalHeight, S(420));
-                }
-            }
         }
 
         void UpdateFadeChecks()
@@ -834,7 +1048,7 @@ namespace KopierCheck
 
         static string AppName(string proc)
         {
-            return string.IsNullOrEmpty(proc) || proc == "?" ? "das Programm" : proc;
+            return string.IsNullOrEmpty(proc) || proc == "?" ? "dem Programm" : proc;
         }
 
         static string Ago(long ms)
@@ -849,79 +1063,6 @@ namespace KopierCheck
         {
             if (ms < 1000) return ms + " ms";
             return (ms / 1000.0).ToString("0.0", CultureInfo.GetCultureInfo("de-DE")) + " s";
-        }
-
-        // ================================================================
-        //  Zwischenablage (nur lesen, nur lokal)
-        // ================================================================
-
-        /// <summary>Art des Inhalts – ohne den Inhalt selbst anzufassen.</summary>
-        static string ClipKind()
-        {
-            try
-            {
-                if (Native.IsClipboardFormatAvailable(Native.CF_HDROP)) return "Dateien";
-                if (Native.IsClipboardFormatAvailable(Native.CF_UNICODETEXT)) return "Text";
-                if (Native.IsClipboardFormatAvailable(Native.CF_DIB) ||
-                    Native.IsClipboardFormatAvailable(Native.CF_DIBV5) ||
-                    Native.IsClipboardFormatAvailable(Native.CF_BITMAP)) return "Bild";
-                return Native.CountClipboardFormats() == 0 ? "leer" : "anderes Format";
-            }
-            catch
-            {
-                return "?";
-            }
-        }
-
-        string ReadTextPreview()
-        {
-            if (!Native.IsClipboardFormatAvailable(Native.CF_UNICODETEXT)) return null;
-
-            bool opened = false;
-            for (int i = 0; i < 3 && !opened; i++)
-            {
-                opened = Native.OpenClipboard(Handle);
-                if (!opened) Thread.Sleep(20);
-            }
-            if (!opened) return "(gerade gesperrt)";
-
-            try
-            {
-                IntPtr h = Native.GetClipboardData(Native.CF_UNICODETEXT);
-                if (h == IntPtr.Zero) return null;
-                IntPtr ptr = Native.GlobalLock(h);
-                if (ptr == IntPtr.Zero) return null;
-                try
-                {
-                    ulong bytes = Native.GlobalSize(h).ToUInt64();
-                    int chars = (int)Math.Min(bytes / 2, 1000000UL);
-                    string t = Marshal.PtrToStringUni(ptr, chars);
-                    int z = t.IndexOf('\0');
-                    if (z >= 0) t = t.Substring(0, z);
-                    int len = t.Length;
-                    var sb = new StringBuilder();
-                    foreach (char ch in t)
-                    {
-                        if (sb.Length >= 40) break;
-                        sb.Append(char.IsControl(ch) ? ' ' : ch);
-                    }
-                    string shortText = sb.ToString();
-                    if (len > 40) shortText += "…";
-                    return len + " Zeichen: „" + shortText + "“";
-                }
-                finally
-                {
-                    Native.GlobalUnlock(h);
-                }
-            }
-            catch
-            {
-                return null;
-            }
-            finally
-            {
-                Native.CloseClipboard();
-            }
         }
 
         // ================================================================
@@ -981,13 +1122,10 @@ namespace KopierCheck
                     if (sc.WorkingArea.IntersectsWith(r)) { Bounds = r; break; }
                 }
             }
-            int nh;
-            normalHeight = TryInt(d, "hoehe_normal", out nh) ? Math.Max(nh, S(300)) : Height;
 
             miTop.Checked = Flag(d, "immer_vorne", miTop.Checked);
-            miCompact.Checked = Flag(d, "kompakt", miCompact.Checked);
+            miShow.Checked = Flag(d, "inhalt", miShow.Checked);
             miTrace.Checked = Flag(d, "tastenspur", miTrace.Checked);
-            miPreview.Checked = Flag(d, "textvorschau", miPreview.Checked);
             miMiss.Checked = Flag(d, "fehlgriffe", miMiss.Checked);
             miSound.Checked = Flag(d, "ton", miSound.Checked);
             int f;
@@ -1006,11 +1144,9 @@ namespace KopierCheck
                 sb.AppendLine("y=" + r.Y);
                 sb.AppendLine("breite=" + r.Width);
                 sb.AppendLine("hoehe=" + r.Height);
-                sb.AppendLine("hoehe_normal=" + normalHeight);
                 sb.AppendLine("immer_vorne=" + B(miTop.Checked));
-                sb.AppendLine("kompakt=" + B(miCompact.Checked));
+                sb.AppendLine("inhalt=" + B(miShow.Checked));
                 sb.AppendLine("tastenspur=" + B(miTrace.Checked));
-                sb.AppendLine("textvorschau=" + B(miPreview.Checked));
                 sb.AppendLine("fehlgriffe=" + B(miMiss.Checked));
                 sb.AppendLine("ton=" + B(miSound.Checked));
                 sb.AppendLine("leuchten_s=" + fadeSeconds);
@@ -1035,8 +1171,8 @@ namespace KopierCheck
         static bool TryInt(Dictionary<string, string> d, string key, out int value)
         {
             value = 0;
-            string s;
-            return d.TryGetValue(key, out s) && int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
+            string str;
+            return d.TryGetValue(key, out str) && int.TryParse(str, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
         }
     }
 }

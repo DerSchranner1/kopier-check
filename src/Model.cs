@@ -4,7 +4,7 @@ using System.Drawing.Drawing2D;
 
 namespace KopierCheck
 {
-    internal enum Kind { None, Pending, Ok, Slow, Fail, Mouse, Miss }
+    internal enum Kind { None, Pending, Ok, Slow, Fail, Mouse, Miss, Paste }
 
     internal enum Stage { Off, Ok, Warn, Bad, Wait, Info }
 
@@ -48,7 +48,9 @@ namespace KopierCheck
         public static readonly Color Fail = Color.FromArgb(255, 95, 95);
         public static readonly Color Mouse = Color.FromArgb(135, 192, 255);
         public static readonly Color Miss = Color.FromArgb(200, 160, 255);
+        public static readonly Color Paste = Color.FromArgb(105, 212, 205);
         public static readonly Color Off = Color.FromArgb(214, 206, 160);
+        public static readonly Color FrameRest = Color.FromArgb(226, 210, 120);
 
         public static Color For(Kind k)
         {
@@ -60,6 +62,7 @@ namespace KopierCheck
                 case Kind.Fail: return Fail;
                 case Kind.Mouse: return Mouse;
                 case Kind.Miss: return Miss;
+                case Kind.Paste: return Paste;
                 default: return Note;
             }
         }
@@ -74,6 +77,7 @@ namespace KopierCheck
                 case Kind.Fail: return "✕";
                 case Kind.Mouse: return "✓";
                 case Kind.Miss: return "~";
+                case Kind.Paste: return "↓";
                 default: return "?";
             }
         }

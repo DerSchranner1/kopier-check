@@ -9,9 +9,9 @@
     <AssemblyName>KopierCheck</AssemblyName>
     <RootNamespace>KopierCheck</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.1.0</Version>
+    <Version>2.0.0</Version>
     <Product>Kopier-Check</Product>
-    <Description>Sticky Note, die anzeigt, ob Strg+C wirklich kopiert hat. Komplett offline.</Description>
+    <Description>Copy-Paste-Begleiter: zeigt den Inhalt der Zwischenablage und ob Strg+C/Strg+V geklappt haben. Komplett offline.</Description>
     <Copyright>Matthias</Copyright>
     <DebugType>none</DebugType>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

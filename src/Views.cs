@@ -8,48 +8,39 @@ using System.Windows.Forms;
 namespace KopierCheck
 {
     /// <summary>
-    /// Große Ergebnis-Karte: Symbol, Klartext-Überschrift, Erklärung und der Ablauf
-    /// Tastatur → Programm → Zwischenablage, damit man sieht, WO es gehakt hat.
+    /// Schmale Statuszeile oben: Symbol, eine Zeile was passiert ist, eine Zeile Detail.
     /// </summary>
-    internal sealed class VerdictView : Control
+    internal sealed class StatusView : Control
     {
         readonly float s;
         readonly Font headFont;
         readonly Font detailFont;
         readonly Font smallFont;
-        readonly Font smallBold;
         readonly Font symbolFont;
 
         public Kind Kind = Kind.None;
         public string Headline = "Bereit";
         public string Detail = "";
-        public Stage KeyStage = Stage.Off;
-        public Stage AppStage = Stage.Off;
-        public Stage ClipStage = Stage.Off;
-        public string KeyLabel = "Tastatur";
-        public string AppLabel = "Programm";
-        public string DelayText = "";
         string ago = "";
 
         public readonly Button SettingsButton;
 
-        public VerdictView(float scale)
+        public StatusView(float scale)
         {
             s = scale;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            headFont = new Font("Segoe UI", 13f, FontStyle.Bold);
-            detailFont = new Font("Segoe UI", 9.5f);
+            headFont = new Font("Segoe UI", 10.5f, FontStyle.Bold);
+            detailFont = new Font("Segoe UI", 8.5f);
             smallFont = new Font("Segoe UI", 8f);
-            smallBold = new Font("Segoe UI", 8.5f, FontStyle.Bold);
-            symbolFont = new Font("Segoe UI Symbol", 18f, FontStyle.Bold);
+            symbolFont = new Font("Segoe UI Symbol", 12f, FontStyle.Bold);
 
             SettingsButton = new Button
             {
                 Text = "⚙",
                 Font = new Font("Segoe UI Symbol", 11f),
                 FlatStyle = FlatStyle.Flat,
-                Size = new Size(S(28), S(28)),
+                Size = new Size(S(30), S(30)),
                 TabStop = false,
                 Cursor = Cursors.Hand,
                 BackColor = Color.Transparent,
@@ -66,6 +57,14 @@ namespace KopierCheck
             return (int)Math.Round(v * s);
         }
 
+        public void Set(Kind k, string head, string detail)
+        {
+            Kind = k;
+            Headline = head;
+            Detail = detail;
+            Invalidate();
+        }
+
         public void SetAgo(string a)
         {
             if (a != ago)
@@ -78,7 +77,7 @@ namespace KopierCheck
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
-            SettingsButton.Location = new Point(Width - SettingsButton.Width - S(4), S(4));
+            SettingsButton.Location = new Point(Width - SettingsButton.Width - S(4), (Height - SettingsButton.Height) / 2);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -87,91 +86,26 @@ namespace KopierCheck
             g.Clear(BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
-            int pad = S(12);
-            int d = S(48);
+            int d = S(32);
             Color main = Kind == Kind.None ? Palette.Off : Palette.Strong(Palette.For(Kind));
-
-            // Symbol
-            var circle = new Rectangle(pad, pad, d, d);
+            var circle = new Rectangle(S(8), (Height - d) / 2, d, d);
             using (var b = new SolidBrush(main)) g.FillEllipse(b, circle);
             TextRenderer.DrawText(g, Palette.Symbol(Kind), symbolFont, circle, Color.White, main,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
 
-            int x = circle.Right + S(10);
+            int x = circle.Right + S(8);
             int right = SettingsButton.Left - S(2);
+            var flags = TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
 
-            // "vor 12 s"
             Size agoSize = string.IsNullOrEmpty(ago) ? Size.Empty : TextRenderer.MeasureText(ago, smallFont);
             if (agoSize.Width > 0)
-                TextRenderer.DrawText(g, ago, smallFont, new Point(right - agoSize.Width, pad - S(2)), Palette.SubText, BackColor);
+                TextRenderer.DrawText(g, ago, smallFont, new Point(right - agoSize.Width, S(6)), Palette.SubText, BackColor);
 
-            var headRect = new Rectangle(x, pad - S(4), Math.Max(10, right - x - agoSize.Width - S(4)), S(28));
-            TextRenderer.DrawText(g, Headline, headFont, headRect, Palette.Text, BackColor,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
-                TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-
-            var detRect = new Rectangle(x, headRect.Bottom, Math.Max(10, Width - x - pad), S(40));
-            TextRenderer.DrawText(g, Detail, detailFont, detRect, Color.FromArgb(60, 55, 35), BackColor,
-                TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak |
-                TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-
-            // Ablauf: Tastatur → Programm → Zwischenablage
-            int py = S(90);
-            int nd = S(16);
-            int left = pad + S(36);
-            int rightX = Width - pad - S(40);
-            int[] xs = { left, (left + rightX) / 2, rightX };
-            Stage[] st = { KeyStage, AppStage, ClipStage };
-            string[] labels = { KeyLabel, AppLabel, "Zwischenablage" };
-
-            for (int i = 0; i < 2; i++)
-            {
-                Color c = st[i + 1] == Stage.Off ? Palette.Off : Palette.StageColor(st[i + 1]);
-                using (var pen = new Pen(c, Math.Max(2f, 3f * s)))
-                {
-                    if (st[i + 1] == Stage.Off) pen.DashStyle = DashStyle.Dot;
-                    g.DrawLine(pen, xs[i] + nd / 2 + S(3), py + nd / 2, xs[i + 1] - nd / 2 - S(3), py + nd / 2);
-                }
-            }
-
-            for (int i = 0; i < 3; i++)
-            {
-                var r = new Rectangle(xs[i] - nd / 2, py, nd, nd);
-                Color c = Palette.StageColor(st[i]);
-                using (var b = new SolidBrush(st[i] == Stage.Off ? BackColor : c)) g.FillEllipse(b, r);
-                using (var pen = new Pen(st[i] == Stage.Off ? Palette.Off : Palette.Strong(c), Math.Max(1.5f, 2f * s)))
-                    g.DrawEllipse(pen, r);
-
-                string mark = StageMark(st[i]);
-                if (mark.Length > 0)
-                    TextRenderer.DrawText(g, mark, smallBold, r, Color.White, c,
-                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-
-                var lr = new Rectangle(xs[i] - S(48), r.Bottom + S(2), S(96), S(16));
-                TextRenderer.DrawText(g, labels[i], smallFont, lr,
-                    st[i] == Stage.Off ? Palette.SubText : Palette.Text, BackColor,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
-            }
-
-            if (!string.IsNullOrEmpty(DelayText))
-            {
-                var dr = new Rectangle(xs[1] - S(90), py - S(17), S(180), S(15));
-                TextRenderer.DrawText(g, DelayText, smallBold, dr, Palette.Text, BackColor,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.Bottom | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
-            }
-        }
-
-        static string StageMark(Stage st)
-        {
-            switch (st)
-            {
-                case Stage.Ok: return "✓";
-                case Stage.Info: return "✓";
-                case Stage.Bad: return "✕";
-                case Stage.Warn: return "!";
-                case Stage.Wait: return "…";
-                default: return "";
-            }
+            int top = (Height - S(36)) / 2;
+            TextRenderer.DrawText(g, Headline, headFont,
+                new Rectangle(x, top, Math.Max(10, right - x - agoSize.Width - S(4)), S(20)), Palette.Text, BackColor, flags);
+            TextRenderer.DrawText(g, Detail, detailFont,
+                new Rectangle(x, top + S(19), Math.Max(10, right - x), S(17)), Color.FromArgb(60, 55, 35), BackColor, flags);
         }
     }
 
